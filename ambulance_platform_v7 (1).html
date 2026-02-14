@@ -1,0 +1,2365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SwiftLane — Emergency Corridor System</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;800&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+:root {
+  --bg:#060a0f; --panel:#0c1a14; --panel2:#0f2119; --border:#1a4a2e;
+  --accent:#f97316; --accent2:#ef4444; --accent3:#22c55e; --accent4:#eab308;
+  --text:#d4ead8; --text-dim:#3d7a52; --critical:#ef4444; --warning:#eab308;
+  --safe:#22c55e; --glow:0 0 20px rgba(249,115,22,0.3); --glow-red:0 0 20px rgba(239,68,68,0.4);
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);font-family:'Exo 2',sans-serif;color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;top:0;left:0;right:0;bottom:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);pointer-events:none;z-index:9999;}
+.bg-grid{position:fixed;top:0;left:0;right:0;bottom:0;background-image:linear-gradient(rgba(249,115,22,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(249,115,22,0.03) 1px,transparent 1px);background-size:40px 40px;animation:gridMove 20s linear infinite;pointer-events:none;z-index:0;}
+@keyframes gridMove{0%{background-position:0 0;}100%{background-position:40px 40px;}}
+.content{position:relative;z-index:1;}
+
+/* ── LOGIN SCREEN ──────────────────────────────────────────── */
+#loginScreen{position:fixed;top:0;left:0;right:0;bottom:0;z-index:10000;background:var(--bg);display:flex;align-items:center;justify-content:center;flex-direction:column;}
+#loginScreen.hide{animation:loginFadeOut 0.6s ease forwards;}
+@keyframes loginFadeOut{0%{opacity:1;transform:scale(1);}100%{opacity:0;transform:scale(1.04);pointer-events:none;}}
+
+.login-wrap{width:100%;max-width:440px;padding:0 24px;}
+
+/* Logo top */
+.login-logo{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:40px;}
+.login-logo-icon{width:56px;height:56px;background:var(--accent2);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 0 30px rgba(255,77,109,0.6);animation:pulse-icon 2s ease-in-out infinite;}
+.login-logo-text{font-family:'Barlow Condensed',sans-serif;font-size:36px;font-weight:700;letter-spacing:3px;color:#fff;}
+.login-logo-text span{color:var(--accent);}
+
+/* Role selector */
+.role-selector{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:28px;}
+.role-card{background:var(--panel);border:2px solid var(--border);border-radius:12px;padding:18px 14px;text-align:center;cursor:pointer;transition:all 0.25s;position:relative;overflow:hidden;}
+.role-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);opacity:0;transition:opacity 0.25s;}
+.role-card:hover{border-color:var(--accent);transform:translateY(-2px);}
+.role-card:hover::before{opacity:1;}
+.role-card.selected{border-color:var(--accent);background:rgba(249,115,22,0.07);box-shadow:0 0 20px rgba(249,115,22,0.15);}
+.role-card.selected::before{opacity:1;}
+.role-card.driver.selected{border-color:var(--safe);background:rgba(0,255,159,0.06);box-shadow:0 0 20px rgba(0,255,159,0.15);}
+.role-card.driver.selected::before{background:var(--safe);}
+.role-icon{font-size:32px;margin-bottom:8px;}
+.role-name{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:1.5px;color:#fff;margin-bottom:3px;}
+.role-desc{font-size:10px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;letter-spacing:0.5px;}
+.role-badge{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:10px;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;}
+.role-badge.dispatch{background:rgba(249,115,22,0.15);border:1px solid var(--accent);color:var(--accent);}
+.role-badge.driver{background:rgba(0,255,159,0.12);border:1px solid var(--safe);color:var(--safe);}
+
+/* Form */
+.login-form{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:28px;position:relative;overflow:hidden;}
+.login-form::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);}
+.login-form-title{font-family:'Barlow Condensed',sans-serif;font-size:13px;letter-spacing:3px;color:var(--text-dim);text-transform:uppercase;margin-bottom:20px;}
+.login-field{margin-bottom:16px;}
+.login-label{font-size:10px;font-family:'Share Tech Mono',monospace;color:var(--text-dim);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;display:block;}
+.login-input{width:100%;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:12px 16px;color:var(--text);font-family:'Exo 2',sans-serif;font-size:14px;outline:none;transition:all 0.2s;}
+.login-input:focus{border-color:var(--accent);box-shadow:0 0 12px rgba(249,115,22,0.15);}
+.login-input::placeholder{color:var(--text-dim);opacity:0.6;}
+
+.login-btn{width:100%;margin-top:8px;padding:14px;border:none;border-radius:10px;font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all 0.25s;position:relative;overflow:hidden;}
+.login-btn.dispatch-btn{background:linear-gradient(135deg,rgba(249,115,22,0.3),rgba(0,212,255,0.1));border:1px solid var(--accent);color:var(--accent);}
+.login-btn.dispatch-btn:hover{background:linear-gradient(135deg,rgba(0,212,255,0.45),rgba(249,115,22,0.2));box-shadow:0 0 24px rgba(249,115,22,0.35);}
+.login-btn.driver-btn{background:linear-gradient(135deg,rgba(0,255,159,0.3),rgba(0,255,159,0.1));border:1px solid var(--safe);color:var(--safe);}
+.login-btn.driver-btn:hover{background:linear-gradient(135deg,rgba(0,255,159,0.45),rgba(0,255,159,0.2));box-shadow:0 0 24px rgba(0,255,159,0.35);}
+
+.login-hint{margin-top:18px;padding:12px 14px;background:rgba(0,212,255,0.04);border:1px solid rgba(249,115,22,0.12);border-radius:8px;font-size:11px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;line-height:1.6;}
+.login-hint span{color:var(--accent);}
+
+.login-error{margin-top:12px;padding:10px 14px;background:rgba(255,45,85,0.08);border:1px solid rgba(255,45,85,0.3);border-radius:8px;font-size:11px;color:var(--critical);font-family:'Share Tech Mono',monospace;display:none;}
+.login-error.show{display:block;animation:fadeInUp 0.3s ease;}
+
+/* Logged-in user pill in header */
+.user-pill{display:flex;align-items:center;gap:8px;padding:6px 12px;background:rgba(249,115,22,0.07);border:1px solid var(--border);border-radius:20px;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text-dim);cursor:pointer;transition:all 0.2s;}
+.user-pill:hover{border-color:var(--accent);color:var(--accent);}
+.user-pill .role-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);}
+.user-pill .role-dot.driver{background:var(--safe);}
+
+/* HEADER */
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 32px;border-bottom:1px solid var(--border);background:rgba(10,22,40,0.95);backdrop-filter:blur(10px);position:sticky;top:0;z-index:500;}
+.logo{display:flex;align-items:center;gap:12px;}
+.logo-icon{width:42px;height:42px;background:var(--accent2);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;animation:pulse-icon 2s ease-in-out infinite;}
+@keyframes pulse-icon{0%,100%{box-shadow:0 0 15px rgba(255,77,109,0.5);}50%{box-shadow:0 0 30px rgba(255,77,109,0.9);}}
+.logo-text{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:700;letter-spacing:2px;color:#fff;}
+.logo-text span{color:var(--accent);}
+.header-status{display:flex;gap:24px;align-items:center;}
+.status-pill{display:flex;align-items:center;gap:8px;font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--text-dim);}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--safe);box-shadow:0 0 10px var(--safe);animation:blink 1.5s ease-in-out infinite;}
+.dot.red{background:var(--critical);box-shadow:0 0 10px var(--critical);}
+.dot.yellow{background:var(--warning);box-shadow:0 0 10px var(--warning);}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+.live-time{font-family:'Share Tech Mono',monospace;font-size:14px;color:var(--accent);}
+
+/* ALERT BAR */
+.alert-bar{background:rgba(255,45,85,0.08);border-top:1px solid rgba(255,45,85,0.3);border-bottom:1px solid rgba(255,45,85,0.3);padding:8px 32px;display:flex;align-items:center;gap:12px;font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--critical);overflow:hidden;}
+.alert-icon{animation:blink 0.8s infinite;font-size:16px;}
+.alert-scroll{display:flex;gap:60px;animation:scrollAlert 18s linear infinite;white-space:nowrap;}
+@keyframes scrollAlert{from{transform:translateX(0);}to{transform:translateX(-50%);}}
+
+/* DASHBOARD GRID */
+.dashboard{display:grid;grid-template-columns:380px 1fr 280px;grid-template-rows:auto auto auto auto auto;gap:16px;padding:20px 24px;max-width:1600px;margin:0 auto;}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:20px;position:relative;overflow:hidden;animation:fadeInUp 0.5s ease backwards;}
+.panel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0.6;}
+.panel.red::before{background:linear-gradient(90deg,transparent,var(--accent2),transparent);}
+.panel.green::before{background:linear-gradient(90deg,transparent,var(--accent3),transparent);}
+.panel.yellow::before{background:linear-gradient(90deg,transparent,var(--accent4),transparent);}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+.panel-title{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:var(--text-dim);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.panel-title::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* PATIENTS LIST PANEL */
+.patients-list-panel{grid-column:1;grid-row:1/3;max-height:calc(100vh - 180px);display:flex;flex-direction:column;}
+.patients-list-panel.hidden{display:none;}
+.patient-list-container{flex:1;overflow-y:auto;overflow-x:hidden;padding-right:8px;}
+.patient-list-container::-webkit-scrollbar{width:6px;}
+.patient-list-container::-webkit-scrollbar-track{background:var(--panel2);border-radius:3px;}
+.patient-list-container::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+.patient-list-container::-webkit-scrollbar-thumb:hover{background:var(--accent);}
+
+.patient-card{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:12px;cursor:pointer;transition:all 0.3s;position:relative;overflow:hidden;}
+.patient-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--critical);opacity:0;transition:opacity 0.3s;}
+.patient-card.critical::before{opacity:1;}
+.patient-card.moderate::before{background:var(--warning);opacity:1;}
+.patient-card.stable::before{background:var(--safe);opacity:1;}
+.patient-card:hover{border-color:var(--accent);box-shadow:0 4px 12px rgba(249,115,22,0.15);transform:translateY(-2px);}
+
+.patient-card-header{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
+.patient-card-avatar{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#1a3a6e,#0d1f3c);border:2px solid var(--accent2);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+.patient-card-avatar.critical{border-color:var(--critical);box-shadow:0 0 12px rgba(255,45,85,0.4);}
+.patient-card-avatar.moderate{border-color:var(--warning);box-shadow:0 0 12px rgba(255,183,3,0.4);}
+.patient-card-avatar.stable{border-color:var(--safe);box-shadow:0 0 12px rgba(0,255,159,0.4);}
+
+.patient-card-info{flex:1;min-width:0;}
+.patient-card-name{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;color:#fff;margin-bottom:2px;}
+.patient-card-meta{font-size:11px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;}
+
+.patient-card-badges{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+.mini-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:12px;font-size:10px;font-weight:600;letter-spacing:0.5px;text-transform:uppercase;}
+.mini-badge.critical{background:rgba(255,45,85,0.15);border:1px solid var(--critical);color:var(--critical);}
+.mini-badge.moderate{background:rgba(255,183,3,0.1);border:1px solid var(--warning);color:var(--warning);}
+.mini-badge.stable{background:rgba(0,255,159,0.1);border:1px solid var(--safe);color:var(--safe);}
+.mini-badge.distance{background:rgba(0,212,255,0.1);border:1px solid var(--accent);color:var(--accent);}
+
+.emergency-type-card{display:flex;gap:12px;padding:12px;background:rgba(10,22,40,0.5);border:1px solid var(--border);border-radius:8px;margin-bottom:10px;align-items:center;}
+.emergency-icon{font-size:32px;flex-shrink:0;}
+.emergency-details{flex:1;min-width:0;}
+.emergency-title{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;color:var(--accent);letter-spacing:1px;text-transform:uppercase;margin-bottom:3px;}
+.emergency-desc{font-size:11px;color:var(--text-dim);line-height:1.3;}
+
+.patient-card-accept{width:100%;padding:10px;background:linear-gradient(135deg,rgba(0,255,159,0.15),rgba(0,255,159,0.05));border:1px solid var(--safe);border-radius:8px;color:var(--safe);font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all 0.2s;}
+.patient-card-accept:hover{background:rgba(0,255,159,0.25);box-shadow:0 0 15px rgba(0,255,159,0.3);}
+
+/* PATIENT DETAIL PANEL (AFTER ACCEPTANCE) */
+.patient-detail-panel{grid-column:1;grid-row:1/3;display:none;}
+.patient-detail-panel.show{display:block;}
+.patient-id-tag{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:12px 16px;margin-bottom:16px;display:flex;align-items:center;gap:12px;}
+.patient-avatar{width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,#1a3a6e,#0d1f3c);border:2px solid var(--accent2);display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:var(--glow-red);}
+.patient-info h3{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;color:#fff;}
+.patient-info p{font-size:12px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;}
+.condition-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-top:4px;}
+.condition-badge.critical{background:rgba(255,45,85,0.15);border:1px solid var(--critical);color:var(--critical);}
+.condition-badge.stable{background:rgba(0,255,159,0.1);border:1px solid var(--safe);color:var(--safe);}
+.condition-badge.moderate{background:rgba(255,183,3,0.1);border:1px solid var(--warning);color:var(--warning);}
+.vitals-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.vital-card{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;}
+.vital-card .val{font-family:'Share Tech Mono',monospace;font-size:22px;font-weight:bold;color:var(--accent);line-height:1;}
+.vital-card.danger .val{color:var(--critical);}
+.vital-card.warn .val{color:var(--warning);}
+.vital-card .unit{font-size:10px;color:var(--text-dim);margin-top:2px;}
+.vital-card .label{font-size:11px;color:var(--text-dim);margin-top:6px;text-transform:uppercase;letter-spacing:1px;}
+
+.hospital-info{background:var(--panel2);border:2px solid var(--accent);border-radius:10px;padding:14px;margin-bottom:16px;}
+.hospital-info h4{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;color:var(--accent);letter-spacing:1.5px;margin-bottom:8px;display:flex;align-items:center;gap:8px;}
+.hospital-detail{font-size:12px;color:var(--text);margin-bottom:4px;display:flex;align-items:center;gap:6px;}
+.hospital-detail .icon{color:var(--accent);font-size:14px;}
+
+.emergency-detail-card{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:16px;display:flex;gap:16px;align-items:center;}
+.emergency-detail-icon{font-size:48px;flex-shrink:0;}
+.emergency-detail-info{flex:1;}
+.emergency-detail-type{font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;color:var(--accent);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;}
+.emergency-detail-desc{font-size:13px;color:var(--text);margin-bottom:8px;line-height:1.4;}
+.emergency-detail-location{font-size:11px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;}
+
+.vitals-notice{background:rgba(249,115,22,0.08);border:1px solid rgba(249,115,22,0.3);border-radius:8px;padding:12px 14px;display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.notice-icon{font-size:20px;flex-shrink:0;}
+.notice-text{font-size:12px;color:var(--accent);font-family:'Barlow Condensed',sans-serif;font-weight:600;letter-spacing:0.5px;}
+
+
+.timeline{margin-top:4px;}
+.timeline-item{display:flex;gap:12px;padding:8px 0;border-left:2px solid var(--border);padding-left:16px;position:relative;}
+.timeline-item::before{content:'';position:absolute;left:-5px;top:14px;width:8px;height:8px;border-radius:50%;background:var(--accent);}
+.timeline-item.active::before{background:var(--safe);box-shadow:0 0 10px var(--safe);animation:blink 1s infinite;}
+.timeline-item.done::before{background:var(--text-dim);}
+.tl-time{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--accent);min-width:48px;}
+.tl-event{font-size:12px;color:var(--text);}
+.tl-event .tl-sub{font-size:11px;color:var(--text-dim);margin-top:2px;}
+
+/* MAP PANEL */
+.map-panel{grid-column:2;grid-row:1/3;min-height:600px;}
+#realMap{height:100%;min-height:580px;border-radius:8px;border:1px solid var(--border);}
+
+/* ROUTE PANEL */
+.route-panel{grid-column:3;grid-row:1;}
+.route-tabs{display:flex;gap:8px;margin-bottom:16px;}
+.tab{flex:1;padding:8px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;font-size:11px;font-weight:600;text-align:center;cursor:pointer;transition:all 0.2s;font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;text-transform:uppercase;}
+.tab:hover{border-color:var(--accent);}
+.tab.active{background:rgba(249,115,22,0.15);border-color:var(--accent);color:var(--accent);}
+.route-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.stat-box{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;}
+.stat-val{font-family:'Share Tech Mono',monospace;font-size:24px;font-weight:bold;color:var(--safe);line-height:1;}
+.stat-val.normal{color:var(--accent2);}
+.stat-label{font-size:10px;color:var(--text-dim);margin-top:4px;text-transform:uppercase;letter-spacing:1px;}
+.bar-container{margin-bottom:8px;}
+.bar-row{display:grid;grid-template-columns:70px 1fr 45px;gap:8px;align-items:center;margin-bottom:8px;}
+.bar-label{font-size:10px;font-family:'Share Tech Mono',monospace;color:var(--text-dim);text-transform:uppercase;}
+.bar-track{height:18px;background:rgba(10,31,60,0.6);border:1px solid var(--border);border-radius:4px;overflow:hidden;position:relative;}
+.bar-fill{height:100%;transition:width 1s cubic-bezier(0.4,0,0.2,1);border-radius:3px;}
+.bar-fill.fast{background:linear-gradient(90deg,var(--safe),rgba(0,255,159,0.6));box-shadow:0 0 8px rgba(0,255,159,0.4);}
+.bar-fill.slow{background:linear-gradient(90deg,var(--accent2),rgba(255,77,109,0.6));box-shadow:0 0 8px rgba(255,77,109,0.3);}
+.bar-val{font-size:11px;font-family:'Share Tech Mono',monospace;font-weight:bold;color:var(--accent);text-align:right;}
+
+/* SIGNALS PANEL */
+.signal-panel{grid-column:3;grid-row:2;}
+.signal-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.signal-card{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px;display:flex;align-items:center;gap:10px;}
+.signal-light{width:16px;height:16px;border-radius:50%;border:2px solid #000;}
+.signal-light.red{background:var(--critical);box-shadow:0 0 10px var(--critical);animation:blink 1s infinite;}
+.signal-light.yellow{background:var(--warning);box-shadow:0 0 8px var(--warning);}
+.signal-light.green{background:var(--safe);box-shadow:0 0 10px var(--safe);}
+.s-info{flex:1;}
+.s-name{font-size:11px;font-family:'Share Tech Mono',monospace;color:var(--text);font-weight:600;}
+.s-wait{font-size:10px;color:var(--text-dim);}
+
+/* ── VITALS DASHBOARD ─────────────────────────────────────── */
+.vitals-live-panel{grid-column:1/-1;grid-row:3;display:none;}
+.vitals-live-panel.show{display:block;}
+.vitals-live-grid{display:grid;grid-template-columns:repeat(4,1fr) 1.6fr;gap:14px;align-items:start;}
+
+.vcard{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:16px;position:relative;overflow:hidden;transition:border-color 0.3s;}
+.vcard::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);transition:background 0.3s;}
+.vcard.danger{border-color:rgba(255,45,85,0.5);}
+.vcard.danger::before{background:var(--critical);}
+.vcard.warn{border-color:rgba(255,183,3,0.4);}
+.vcard.warn::before{background:var(--warning);}
+.vcard.ok::before{background:var(--safe);}
+
+.vcard-label{font-size:10px;font-family:'Share Tech Mono',monospace;color:var(--text-dim);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+.vcard-value{font-family:'Share Tech Mono',monospace;font-size:32px;font-weight:bold;line-height:1;color:var(--accent);transition:color 0.4s;}
+.vcard.danger .vcard-value{color:var(--critical);}
+.vcard.warn .vcard-value{color:var(--warning);}
+.vcard.ok .vcard-value{color:var(--safe);}
+.vcard-unit{font-size:11px;color:var(--text-dim);margin-top:3px;font-family:'Share Tech Mono',monospace;}
+.vcard-trend{font-size:10px;margin-top:8px;padding:3px 8px;border-radius:10px;display:inline-block;font-family:'Share Tech Mono',monospace;}
+.trend-up{background:rgba(255,45,85,0.15);color:var(--critical);}
+.trend-down{background:rgba(0,255,159,0.1);color:var(--safe);}
+.trend-stable{background:rgba(0,212,255,0.1);color:var(--accent);}
+
+/* Sparkline canvas */
+.sparkline-wrap{margin-top:10px;height:40px;position:relative;}
+canvas.spark{width:100%;height:40px;display:block;}
+
+/* ECG line */
+.ecg-panel{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:16px;}
+.ecg-panel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--critical),transparent);}
+.ecg-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.ecg-title{font-size:10px;font-family:'Share Tech Mono',monospace;color:var(--text-dim);letter-spacing:2px;text-transform:uppercase;}
+.ecg-bpm{font-family:'Share Tech Mono',monospace;font-size:22px;color:var(--critical);display:flex;align-items:center;gap:6px;}
+.heart-pulse{animation:heartbeat 0.8s ease-in-out infinite;}
+@keyframes heartbeat{0%,100%{transform:scale(1);}50%{transform:scale(1.25);}}
+#ecgCanvas{width:100%;height:80px;display:block;}
+
+/* back button */
+.back-btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;background:rgba(249,115,22,0.08);border:1px solid var(--border);border-radius:8px;color:var(--text-dim);font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:14px;transition:all 0.2s;letter-spacing:1px;}
+.back-btn:hover{border-color:var(--accent);color:var(--accent);}
+
+/* ── PATIENT LOCATION CARD (pre-pickup) ───────────────────── */
+.location-card{background:rgba(255,183,3,0.07);border:1px solid rgba(255,183,3,0.4);border-radius:10px;padding:14px 16px;margin-bottom:14px;display:flex;align-items:center;gap:12px;animation:fadeInUp 0.4s ease;}
+.location-card .loc-icon{font-size:28px;flex-shrink:0;animation:blink 1.5s ease-in-out infinite;}
+.location-card .loc-body{}
+.location-card .loc-title{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;color:var(--warning);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:3px;}
+.location-card .loc-address{font-size:12px;color:var(--text);margin-bottom:2px;}
+.location-card .loc-coords{font-size:10px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;}
+
+/* ── ON BOARD STATUS (post-pickup) ───────────────────────── */
+.onboard-card{background:rgba(0,255,159,0.07);border:1px solid rgba(0,255,159,0.4);border-radius:10px;padding:14px 16px;margin-bottom:14px;display:flex;align-items:center;gap:12px;animation:fadeInUp 0.35s ease;}
+.onboard-card .ob-icon{font-size:28px;flex-shrink:0;}
+.onboard-card .ob-body{}
+.onboard-card .ob-title{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;color:var(--safe);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:3px;}
+.onboard-card .ob-sub{font-size:12px;color:var(--text);}
+
+/* ── PICKUP TOAST ─────────────────────────────────────────── */
+#pickupToast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(80px);z-index:8000;background:linear-gradient(135deg,#0a1628,#0d1f3c);border:2px solid var(--safe);border-radius:14px;padding:18px 28px;display:flex;align-items:center;gap:16px;box-shadow:0 0 40px rgba(0,255,159,0.4);transition:transform 0.5s cubic-bezier(0.34,1.56,0.64,1),opacity 0.4s;opacity:0;pointer-events:none;}
+#pickupToast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+.toast-icon{font-size:36px;animation:iconShake 0.6s ease-in-out 1;}
+.toast-body{}
+.toast-title{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;color:var(--safe);letter-spacing:2px;text-transform:uppercase;margin-bottom:3px;}
+.toast-sub{font-size:12px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;}
+
+/* ── JOURNEY PROGRESS BAR ─────────────────────────────────── */
+.journey-bar{margin-bottom:16px;background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:14px;}
+.journey-steps{display:flex;align-items:center;justify-content:space-between;position:relative;}
+.journey-steps::before{content:'';position:absolute;top:16px;left:10%;right:10%;height:2px;background:var(--border);z-index:0;}
+.journey-fill{position:absolute;top:16px;left:10%;height:2px;background:var(--safe);z-index:1;transition:width 1s ease;width:0%;}
+.jstep{display:flex;flex-direction:column;align-items:center;gap:6px;z-index:2;flex:1;}
+.jstep-dot{width:32px;height:32px;border-radius:50%;border:2px solid var(--border);background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:14px;transition:all 0.4s;}
+.jstep-dot.done{border-color:var(--safe);background:rgba(0,255,159,0.15);box-shadow:0 0 12px rgba(0,255,159,0.4);}
+.jstep-dot.active{border-color:var(--accent);background:rgba(249,115,22,0.15);box-shadow:0 0 12px rgba(0,212,255,0.4);animation:blink 1.2s infinite;}
+.jstep-label{font-size:9px;font-family:'Share Tech Mono',monospace;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;text-align:center;}
+
+/* ── REROUTE ALERT OVERLAY ─────────────────────────────────── */
+#rerouteOverlay{position:fixed;top:0;left:0;right:0;bottom:0;z-index:9000;display:none;pointer-events:none;}
+#rerouteOverlay.show{display:block;}
+.reroute-border{position:absolute;top:0;left:0;right:0;bottom:0;border:4px solid var(--critical);animation:borderFlash 0.5s ease-in-out infinite;}
+@keyframes borderFlash{0%,100%{opacity:1;box-shadow:inset 0 0 60px rgba(255,45,85,0.25);}50%{opacity:0.3;box-shadow:inset 0 0 0px rgba(255,45,85,0);}}
+
+#rerouteModal{position:fixed;top:50%;left:50%;transform:translate(-50%,-60%);z-index:9100;width:480px;background:linear-gradient(135deg,#0d0a14,#1a0a18);border:2px solid var(--critical);border-radius:16px;padding:28px 32px;box-shadow:0 0 60px rgba(255,45,85,0.5),0 0 120px rgba(255,45,85,0.2);display:none;animation:modalPop 0.35s cubic-bezier(0.34,1.56,0.64,1);}
+#rerouteModal.show{display:block;}
+@keyframes modalPop{from{opacity:0;transform:translate(-50%,-55%) scale(0.85);}to{opacity:1;transform:translate(-50%,-60%) scale(1);}}
+.modal-icon{font-size:48px;text-align:center;margin-bottom:12px;animation:iconShake 0.5s ease-in-out 2;}
+@keyframes iconShake{0%,100%{transform:rotate(0);}25%{transform:rotate(-8deg);}75%{transform:rotate(8deg);}}
+.modal-title{font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:700;color:var(--critical);text-align:center;letter-spacing:3px;margin-bottom:6px;text-transform:uppercase;}
+.modal-subtitle{font-size:12px;color:var(--text-dim);text-align:center;font-family:'Share Tech Mono',monospace;letter-spacing:1px;margin-bottom:20px;}
+.modal-reason{background:rgba(255,45,85,0.08);border:1px solid rgba(255,45,85,0.3);border-radius:8px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:var(--text);font-family:'Barlow Condensed',sans-serif;letter-spacing:0.5px;line-height:1.5;}
+.modal-reason .reason-label{font-size:10px;color:var(--critical);font-family:'Share Tech Mono',monospace;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;}
+.modal-route-compare{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin-bottom:20px;}
+.modal-route-box{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;}
+.modal-route-box.old{border-color:rgba(255,45,85,0.4);}
+.modal-route-box.new{border-color:rgba(0,255,159,0.4);background:rgba(0,255,159,0.05);}
+.mrb-label{font-size:9px;font-family:'Share Tech Mono',monospace;color:var(--text-dim);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;}
+.mrb-val{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;}
+.mrb-val.red{color:var(--critical);}
+.mrb-val.green{color:var(--safe);}
+.mrb-sub{font-size:10px;color:var(--text-dim);margin-top:2px;}
+.modal-arrow{font-size:22px;color:var(--accent);text-align:center;}
+.modal-btn-row{display:flex;gap:10px;}
+.modal-btn{flex:1;padding:12px;border-radius:8px;font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all 0.2s;border:none;}
+.modal-btn.confirm{background:linear-gradient(135deg,var(--safe),rgba(0,255,159,0.7));color:#000;box-shadow:0 0 20px rgba(0,255,159,0.3);}
+.modal-btn.confirm:hover{box-shadow:0 0 30px rgba(0,255,159,0.5);}
+.modal-btn.dismiss{background:transparent;border:1px solid var(--border);color:var(--text-dim);}
+.modal-btn.dismiss:hover{border-color:var(--accent);color:var(--accent);}
+
+/* reroute log strip */
+.reroute-log{margin-top:12px;max-height:120px;overflow-y:auto;}
+.reroute-log::-webkit-scrollbar{width:4px;}
+.reroute-log::-webkit-scrollbar-thumb{background:var(--border);}
+.rlog-item{display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border-radius:6px;margin-bottom:6px;font-size:11px;animation:fadeInUp 0.3s ease;}
+.rlog-item.critical{background:rgba(255,45,85,0.08);border-left:3px solid var(--critical);}
+.rlog-item.traffic{background:rgba(255,183,3,0.08);border-left:3px solid var(--warning);}
+.rlog-item.blocked{background:rgba(255,77,109,0.08);border-left:3px solid var(--accent2);}
+.rlog-item.resolved{background:rgba(0,255,159,0.06);border-left:3px solid var(--safe);}
+.rlog-time{font-family:'Share Tech Mono',monospace;color:var(--text-dim);white-space:nowrap;min-width:44px;}
+.rlog-text{color:var(--text);line-height:1.4;}
+
+/* ── DESTINATION SWITCH MODAL ─────────────────────────────────── */
+#destSwitchModal{position:fixed;top:50%;left:50%;transform:translate(-50%,-60%);z-index:9200;width:520px;background:linear-gradient(135deg,#0d0514,#1a0828);border:2px solid #9333ea;border-radius:16px;padding:28px 32px;box-shadow:0 0 60px rgba(147,51,234,0.6),0 0 120px rgba(147,51,234,0.2);display:none;animation:modalPop 0.35s cubic-bezier(0.34,1.56,0.64,1);}
+#destSwitchModal.show{display:block;}
+.ds-header{text-align:center;margin-bottom:18px;}
+.ds-icon{font-size:52px;animation:iconShake 0.5s ease-in-out 2;display:block;margin-bottom:8px;}
+.ds-title{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:800;color:#e879f9;letter-spacing:3px;text-transform:uppercase;margin-bottom:4px;}
+.ds-subtitle{font-size:11px;font-family:'Share Tech Mono',monospace;color:#a855f7;letter-spacing:2px;text-transform:uppercase;}
+.ds-vitals-row{display:flex;gap:8px;justify-content:center;margin-bottom:16px;}
+.ds-vital-chip{padding:5px 14px;border-radius:20px;font-family:'Share Tech Mono',monospace;font-size:13px;font-weight:700;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.5);color:#ef4444;animation:blink 0.8s infinite;}
+.ds-reason-box{background:rgba(147,51,234,0.08);border:1px solid rgba(147,51,234,0.3);border-radius:8px;padding:12px 16px;margin-bottom:16px;}
+.ds-reason-label{font-size:10px;font-family:'Share Tech Mono',monospace;color:#a855f7;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;}
+.ds-reason-text{font-size:13px;color:var(--text);font-family:'Exo 2',sans-serif;line-height:1.5;}
+.ds-hosp-compare{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;margin-bottom:20px;}
+.ds-hosp-box{border-radius:10px;padding:14px;text-align:center;}
+.ds-hosp-box.old{background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.3);}
+.ds-hosp-box.new{background:rgba(147,51,234,0.1);border:2px solid #9333ea;box-shadow:0 0 20px rgba(147,51,234,0.3);}
+.ds-hosp-label{font-size:9px;font-family:'Share Tech Mono',monospace;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;}
+.ds-hosp-label.old{color:rgba(239,68,68,0.7);}
+.ds-hosp-label.new{color:#a855f7;}
+.ds-hosp-name{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;line-height:1.2;margin-bottom:4px;}
+.ds-hosp-name.old{color:rgba(200,200,200,0.5);text-decoration:line-through;}
+.ds-hosp-name.new{color:#e879f9;}
+.ds-hosp-eta{font-family:'Share Tech Mono',monospace;font-size:13px;font-weight:bold;}
+.ds-hosp-eta.old{color:rgba(239,68,68,0.6);}
+.ds-hosp-eta.new{color:#22c55e;}
+.ds-hosp-cap{font-size:10px;margin-top:4px;font-family:'Share Tech Mono',monospace;}
+.ds-hosp-cap.old{color:rgba(100,100,100,0.6);}
+.ds-hosp-cap.new{color:#a855f7;}
+.ds-arrow{font-size:26px;color:#9333ea;text-align:center;}
+.ds-btn-row{display:flex;gap:10px;}
+.ds-btn{flex:1;padding:13px;border-radius:8px;font-family:'Barlow Condensed',sans-serif;font-size:16px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all 0.2s;border:none;}
+.ds-btn.confirm{background:linear-gradient(135deg,#9333ea,rgba(147,51,234,0.7));color:#fff;box-shadow:0 0 20px rgba(147,51,234,0.4);}
+.ds-btn.confirm:hover{box-shadow:0 0 35px rgba(147,51,234,0.6);}
+.ds-btn.dismiss{background:transparent;border:1px solid var(--border);color:var(--text-dim);}
+.ds-btn.dismiss:hover{border-color:#9333ea;color:#a855f7;}
+
+/* destination changed toast */
+#destChangedToast{position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(80px);z-index:8100;background:linear-gradient(135deg,#0d0514,#1a0828);border:2px solid #9333ea;border-radius:14px;padding:16px 28px;display:flex;align-items:center;gap:16px;box-shadow:0 0 40px rgba(147,51,234,0.5);transition:transform 0.5s cubic-bezier(0.34,1.56,0.64,1),opacity 0.4s;opacity:0;pointer-events:none;}
+#destChangedToast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+.dc-toast-icon{font-size:32px;}
+.dc-toast-title{font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:700;color:#e879f9;letter-spacing:2px;text-transform:uppercase;margin-bottom:2px;}
+.dc-toast-sub{font-size:11px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;}
+.v2v-panel{grid-column:3;grid-row:3;display:none;}
+.v2v-panel.show{display:block;}
+.v2v-status-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.v2v-broadcast-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;background:rgba(249,115,22,0.08);border:1px solid rgba(249,115,22,0.3);border-radius:20px;font-size:10px;font-family:'Share Tech Mono',monospace;color:var(--accent);letter-spacing:1px;}
+.v2v-bcast-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent);animation:blink 0.9s ease-in-out infinite;}
+
+.v2v-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px;}
+.v2v-stat{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;}
+.v2v-stat-val{font-family:'Share Tech Mono',monospace;font-size:20px;font-weight:bold;color:var(--accent);line-height:1;}
+.v2v-stat-val.green{color:var(--safe);}
+.v2v-stat-val.yellow{color:var(--warning);}
+.v2v-stat-label{font-size:9px;color:var(--text-dim);margin-top:4px;text-transform:uppercase;letter-spacing:1px;}
+
+.v2v-corridor-bar{margin-bottom:14px;}
+.v2v-cbar-label{font-size:10px;font-family:'Share Tech Mono',monospace;color:var(--text-dim);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between;}
+.v2v-cbar-track{height:12px;background:rgba(10,31,60,0.7);border:1px solid var(--border);border-radius:6px;overflow:hidden;}
+.v2v-cbar-fill{height:100%;border-radius:5px;background:linear-gradient(90deg,var(--safe),rgba(0,255,159,0.6));box-shadow:0 0 8px rgba(0,255,159,0.4);transition:width 0.8s ease;}
+
+.v2v-vehicle-list{display:flex;flex-direction:column;gap:7px;max-height:220px;overflow-y:auto;}
+.v2v-vehicle-list::-webkit-scrollbar{width:4px;}
+.v2v-vehicle-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.v2v-veh-row{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--panel2);border:1px solid var(--border);border-radius:8px;transition:all 0.4s;}
+.v2v-veh-row.alerted{border-color:rgba(255,183,3,0.4);background:rgba(255,183,3,0.05);}
+.v2v-veh-row.cleared{border-color:rgba(0,255,159,0.35);background:rgba(0,255,159,0.04);}
+.v2v-veh-icon{font-size:18px;flex-shrink:0;}
+.v2v-veh-info{flex:1;min-width:0;}
+.v2v-veh-id{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text);font-weight:600;}
+.v2v-veh-dist{font-size:10px;color:var(--text-dim);margin-top:1px;}
+.v2v-veh-status{font-size:9px;font-family:'Share Tech Mono',monospace;padding:2px 7px;border-radius:10px;font-weight:700;letter-spacing:1px;white-space:nowrap;}
+.v2v-veh-status.waiting{background:rgba(74,111,165,0.15);color:var(--text-dim);}
+.v2v-veh-status.alerted{background:rgba(255,183,3,0.15);color:var(--warning);}
+.v2v-veh-status.cleared{background:rgba(0,255,159,0.12);color:var(--safe);}
+
+.v2v-log{margin-top:12px;max-height:90px;overflow-y:auto;}
+.v2v-log::-webkit-scrollbar{width:4px;}
+.v2v-log::-webkit-scrollbar-thumb{background:var(--border);}
+.v2v-log-item{font-size:10px;font-family:'Share Tech Mono',monospace;color:var(--text-dim);padding:3px 0;border-bottom:1px solid rgba(26,58,110,0.4);display:flex;gap:8px;}
+.v2v-log-time{color:var(--accent);opacity:0.7;flex-shrink:0;}
+.v2v-log-msg{color:var(--text);}
+.prealert-btn{width:100%;margin-top:10px;padding:9px 14px;background:linear-gradient(135deg,rgba(124,58,237,0.2),rgba(124,58,237,0.08));border:1px solid rgba(124,58,237,0.5);border-radius:8px;color:#c4b5fd;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;transition:all 0.25s;display:flex;align-items:center;justify-content:center;gap:8px;}
+.prealert-btn:hover:not(:disabled){background:rgba(124,58,237,0.3);box-shadow:0 0 18px rgba(124,58,237,0.35);}
+.prealert-btn:disabled{opacity:0.45;cursor:not-allowed;}
+.prealert-btn .pa-dot{width:7px;height:7px;border-radius:50%;background:#7c3aed;box-shadow:0 0 6px #7c3aed;animation:blink 1s infinite;}
+
+.prealert-box{margin-top:10px;background:rgba(124,58,237,0.06);border:1px solid rgba(124,58,237,0.3);border-radius:10px;overflow:hidden;display:none;animation:fadeInUp 0.35s ease;}
+.prealert-box.show{display:block;}
+.prealert-box-header{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;background:rgba(124,58,237,0.12);border-bottom:1px solid rgba(124,58,237,0.2);}
+.prealert-box-title{font-family:'Share Tech Mono',monospace;font-size:10px;color:#a78bfa;letter-spacing:2px;text-transform:uppercase;display:flex;align-items:center;gap:7px;}
+.prealert-sent-badge{padding:2px 8px;background:rgba(0,255,159,0.12);border:1px solid var(--safe);border-radius:10px;font-size:9px;font-family:'Share Tech Mono',monospace;color:var(--safe);letter-spacing:1px;}
+.prealert-loading{display:flex;align-items:center;gap:8px;padding:12px 14px;font-size:11px;font-family:'Share Tech Mono',monospace;color:#a78bfa;}
+.pa-ld{width:7px;height:7px;border-radius:50%;background:#7c3aed;}
+.pa-ld:nth-child(1){animation:ldB 1s 0s ease-in-out infinite;}
+.pa-ld:nth-child(2){animation:ldB 1s 0.18s ease-in-out infinite;}
+.pa-ld:nth-child(3){animation:ldB 1s 0.36s ease-in-out infinite;}
+@keyframes ldB{0%,80%,100%{transform:scale(0.55);opacity:0.35;}40%{transform:scale(1.1);opacity:1;}}
+.prealert-body{padding:12px 14px;font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--text);line-height:1.75;white-space:pre-wrap;display:none;}
+.prealert-body.show{display:block;}
+.prealert-footer{padding:6px 14px 10px;display:flex;align-items:center;justify-content:space-between;}
+.prealert-time{font-size:9px;font-family:'Share Tech Mono',monospace;color:var(--text-dim);opacity:0.6;}
+.prealert-copy-btn{padding:4px 10px;background:rgba(249,115,22,0.08);border:1px solid rgba(249,115,22,0.25);border-radius:6px;font-size:10px;font-family:'Share Tech Mono',monospace;color:var(--accent);cursor:pointer;transition:all 0.2s;letter-spacing:0.5px;}
+.prealert-copy-btn:hover{background:rgba(249,115,22,0.15);}
+
+/* auto-trigger toast for pre-alert */
+#prealertToast{position:fixed;top:80px;right:24px;z-index:8500;background:linear-gradient(135deg,#0d0a1e,#130d28);border:1px solid rgba(124,58,237,0.6);border-radius:12px;padding:14px 20px;display:flex;align-items:center;gap:14px;box-shadow:0 0 30px rgba(124,58,237,0.4);transform:translateX(120%);transition:transform 0.45s cubic-bezier(0.34,1.56,0.64,1);pointer-events:none;max-width:320px;}
+#prealertToast.show{transform:translateX(0);}
+.pa-toast-icon{font-size:28px;flex-shrink:0;}
+.pa-toast-title{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:700;color:#c4b5fd;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:2px;}
+.pa-toast-sub{font-size:11px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;}
+
+/* route panel sim buttons */
+.sim-btn-group{margin-top:14px;display:flex;flex-direction:column;gap:7px;}
+.sim-btn{width:100%;padding:9px 12px;border-radius:7px;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;transition:all 0.2s;text-align:left;display:flex;align-items:center;gap:8px;}
+.sim-btn.danger{background:rgba(255,45,85,0.1);border:1px solid rgba(255,45,85,0.4);color:var(--critical);}
+.sim-btn.danger:hover{background:rgba(255,45,85,0.2);box-shadow:0 0 12px rgba(255,45,85,0.3);}
+.sim-btn.warning{background:rgba(255,183,3,0.1);border:1px solid rgba(255,183,3,0.4);color:var(--warning);}
+.sim-btn.warning:hover{background:rgba(255,183,3,0.2);box-shadow:0 0 12px rgba(255,183,3,0.3);}
+.sim-btn.blocked{background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.4);color:var(--accent2);}
+.sim-btn.blocked:hover{background:rgba(255,77,109,0.2);}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+
+<!-- ── LOGIN SCREEN ─────────────────────────────────────────── -->
+<div id="loginScreen">
+  <div class="bg-grid"></div>
+  <div class="login-wrap">
+
+    <div class="login-logo">
+      <div class="login-logo-icon">🚑</div>
+      <div class="login-logo-text">Swift<span>Lane</span></div>
+    </div>
+
+    <!-- Role selector -->
+    <div class="role-selector">
+      <div class="role-card dispatch selected" id="roleDispatch" onclick="selectRole('dispatch')">
+        <div class="role-icon">🖥️</div>
+        <div class="role-name">Dispatch</div>
+        <div class="role-desc">Command Center</div>
+        <span class="role-badge dispatch">CONTROL</span>
+      </div>
+      <div class="role-card driver" id="roleDriver" onclick="selectRole('driver')">
+        <div class="role-icon">🚑</div>
+        <div class="role-name">Driver</div>
+        <div class="role-desc">Field Paramedic</div>
+        <span class="role-badge driver">FIELD</span>
+      </div>
+    </div>
+
+    <!-- Login form -->
+    <div class="login-form">
+      <div class="login-form-title">🔐 Operator Login</div>
+
+      <div class="login-field">
+        <label class="login-label">Unit ID / Badge Number</label>
+        <input class="login-input" id="loginId" type="text" placeholder="e.g. DISP-001 or AMB-07" autocomplete="off"/>
+      </div>
+      <div class="login-field">
+        <label class="login-label">Password</label>
+        <input class="login-input" id="loginPass" type="password" placeholder="Enter password" onkeydown="if(event.key==='Enter')doLogin()"/>
+      </div>
+
+      <button class="login-btn dispatch-btn" id="loginBtn" onclick="doLogin()">
+        → Access Dashboard
+      </button>
+
+      <div class="login-error" id="loginError">⚠ Invalid credentials. Please check your unit ID and password.</div>
+
+    </div>
+
+  </div>
+</div>
+<div class="content">
+
+<!-- ── PICKUP TOAST ──────────────────────────────────────────── -->
+<div id="pickupToast">
+  <div class="toast-icon">🚑</div>
+  <div class="toast-body">
+    <div class="toast-title">Patient Picked Up</div>
+    <div class="toast-sub" id="toastSub">Vitals monitoring started — en route to hospital</div>
+  </div>
+</div>
+
+<!-- Pre-alert toast -->
+<div id="prealertToast">
+  <div class="pa-toast-icon">📡</div>
+  <div>
+    <div class="pa-toast-title">Hospital Pre-Alert Sent</div>
+    <div class="pa-toast-sub" id="prealertToastSub">AI-generated alert transmitted</div>
+  </div>
+</div>
+<div id="rerouteOverlay"><div class="reroute-border"></div></div>
+<div id="rerouteModal">
+  <div class="modal-icon" id="modalIcon">🚨</div>
+  <div class="modal-title">REROUTING</div>
+  <div class="modal-subtitle" id="modalSubtitle">ALTERNATE ROUTE FOUND</div>
+  <div class="modal-reason">
+    <div class="reason-label">⚡ Trigger Reason</div>
+    <div id="modalReason">—</div>
+  </div>
+  <div class="modal-route-compare">
+    <div class="modal-route-box old">
+      <div class="mrb-label">Previous Route</div>
+      <div class="mrb-val red" id="modalOldETA">25 min</div>
+      <div class="mrb-sub" id="modalOldHosp">KG Hospital</div>
+    </div>
+    <div class="modal-arrow">⟶</div>
+    <div class="modal-route-box new">
+      <div class="mrb-label">New Optimal Route</div>
+      <div class="mrb-val green" id="modalNewETA">11 min</div>
+      <div class="mrb-sub" id="modalNewHosp">GKNM Hospital</div>
+    </div>
+  </div>
+  <div class="modal-btn-row">
+    <button class="modal-btn confirm" onclick="confirmReroute()">✓ Confirm New Route</button>
+    <button class="modal-btn dismiss" onclick="dismissReroute()">✕ Keep Current</button>
+  </div>
+</div>
+
+<!-- DESTINATION SWITCH MODAL — critical cases only -->
+<div id="destSwitchModal">
+  <div class="ds-header">
+    <span class="ds-icon">🏥⚡</span>
+    <div class="ds-title">Destination Change</div>
+    <div class="ds-subtitle" id="dsSubtitle">Life-critical condition — nearest ICU recalculated</div>
+  </div>
+  <div class="ds-vitals-row" id="dsVitalsRow"></div>
+  <div class="ds-reason-box">
+    <div class="ds-reason-label">⚠ Clinical Reason</div>
+    <div class="ds-reason-text" id="dsReason">—</div>
+  </div>
+  <div class="ds-hosp-compare">
+    <div class="ds-hosp-box old">
+      <div class="ds-hosp-label old">Current Destination</div>
+      <div class="ds-hosp-name old" id="dsOldHosp">—</div>
+      <div class="ds-hosp-eta old" id="dsOldETA">—</div>
+      <div class="ds-hosp-cap old" id="dsOldCap">—</div>
+    </div>
+    <div class="ds-arrow">⟹</div>
+    <div class="ds-hosp-box new">
+      <div class="ds-hosp-label new">▲ New Destination</div>
+      <div class="ds-hosp-name new" id="dsNewHosp">—</div>
+      <div class="ds-hosp-eta new" id="dsNewETA">—</div>
+      <div class="ds-hosp-cap new" id="dsNewCap">—</div>
+    </div>
+  </div>
+  <div class="ds-btn-row">
+    <button class="ds-btn confirm" onclick="confirmDestSwitch()">🏥 Switch Destination</button>
+    <button class="ds-btn dismiss" onclick="dismissDestSwitch()">✕ Continue to Current</button>
+  </div>
+</div>
+
+<!-- Destination changed toast -->
+<div id="destChangedToast">
+  <div class="dc-toast-icon">🏥</div>
+  <div>
+    <div class="dc-toast-title">Destination Changed</div>
+    <div class="dc-toast-sub" id="destChangedToastSub">Ambulance rerouted to nearest ICU</div>
+  </div>
+</div>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🚑</div>
+    <div class="logo-text">Swift<span>Lane</span></div>
+  </div>
+  <div class="header-status">
+    <div class="status-pill"><div class="dot"></div><span>GPS ACTIVE</span></div>
+    <div class="status-pill"><div class="dot yellow"></div><span>3 ALERTS</span></div>
+    <div class="live-time" id="liveTime">00:00:00</div>
+    <div class="user-pill" id="userPill" onclick="doLogout()">
+      <div class="role-dot" id="userRoleDot"></div>
+      <span id="userPillText">—</span>
+      <span style="opacity:0.4;">⏏</span>
+    </div>
+  </div>
+</header>
+
+<div class="alert-bar">
+  <div class="alert-icon">⚠</div>
+  <div class="alert-scroll">
+    <span>HIGH TRAFFIC — DB ROAD • AVOID GANDHIPURAM JUNCTION</span>
+    <span>SIGNAL DELAY — NEHRU STREET (60s)</span>
+    <span>ROAD CLOSURE — AVINASHI RD UNDER REPAIR</span>
+    <span>HIGH TRAFFIC — DB ROAD • AVOID GANDHIPURAM JUNCTION</span>
+    <span>SIGNAL DELAY — NEHRU STREET (60s)</span>
+    <span>ROAD CLOSURE — AVINASHI RD UNDER REPAIR</span>
+  </div>
+</div>
+
+<div class="dashboard">
+
+  <!-- PATIENTS LIST (INITIAL VIEW) -->
+  <div class="panel patients-list-panel" id="patientsListPanel">
+    <div class="panel-title">🚨 Nearby Emergencies</div>
+    <div class="patient-list-container" id="patientList"></div>
+  </div>
+
+  <!-- PATIENT DETAIL (AFTER ACCEPTANCE) -->
+  <div class="panel red patient-detail-panel" id="patientDetailPanel">
+    <button class="back-btn" onclick="goBackToList()">← Back to Emergencies</button>
+    <div class="panel-title">🚨 Active Emergency</div>
+
+    <!-- Journey progress -->
+    <div class="journey-bar" id="journeyBar">
+      <div class="journey-steps">
+        <div class="journey-fill" id="journeyFill"></div>
+        <div class="jstep">
+          <div class="jstep-dot done" id="jdot0">✓</div>
+          <div class="jstep-label">Dispatch</div>
+        </div>
+        <div class="jstep">
+          <div class="jstep-dot active" id="jdot1">🚑</div>
+          <div class="jstep-label">En Route</div>
+        </div>
+        <div class="jstep">
+          <div class="jstep-dot" id="jdot2">👤</div>
+          <div class="jstep-label">Picked Up</div>
+        </div>
+        <div class="jstep">
+          <div class="jstep-dot" id="jdot3">🏥</div>
+          <div class="jstep-label">Hospital</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="patientDetailContent"></div>
+  </div>
+
+  <!-- MAP -->
+  <div class="panel map-panel">
+    <div class="panel-title">📍 Corridor Map — Coimbatore</div>
+    <div id="realMap"></div>
+  </div>
+
+  <!-- ROUTE COMPARISON -->
+  <div class="panel green route-panel">
+    <div class="panel-title">⚡ Route Options</div>
+    <div class="route-tabs">
+      <div class="tab active" onclick="switchRoute('smart',this)">Smart</div>
+      <div class="tab" onclick="switchRoute('normal',this)">Normal</div>
+      <div class="tab" onclick="switchRoute('both',this)">Both</div>
+    </div>
+    <div class="route-stats" id="routeStats">
+      <div class="stat-box"><div class="stat-val" id="smartTime">--</div><div class="stat-label">Smart ETA</div></div>
+      <div class="stat-box"><div class="stat-val normal" id="normalTime">--</div><div class="stat-label">Normal ETA</div></div>
+    </div>
+    <div class="bar-container" id="routeBars"></div>
+
+    <!-- Simulate reroute triggers — for demo -->
+    <div class="panel-title" style="margin-top:16px;">🧪 Field Simulation</div>
+    <div class="sim-btn-group" id="simBtns">
+      <button class="sim-btn danger" onclick="triggerReroute('critical')">🔴 Patient Goes Critical</button>
+      <button class="sim-btn warning" onclick="triggerReroute('traffic')">🚗 High Traffic Ahead</button>
+      <button class="sim-btn blocked" onclick="triggerReroute('blocked')">🚧 Road Blocked</button>
+      <button class="sim-btn" style="background:rgba(147,51,234,0.1);border:1px solid rgba(147,51,234,0.4);color:#a855f7;" onclick="triggerDestSwitch()">🏥 Life-Critical — Switch Hospital</button>
+      <!-- Phase 2: OBD-II live speed integration -->
+    </div>
+  </div>
+
+  <!-- TRAFFIC SIGNALS -->
+  <div class="panel yellow signal-panel">
+    <div class="panel-title">🚦 Traffic Signals</div>
+    <div class="signal-grid" id="signalGrid"></div>
+  </div>
+
+  <!-- REROUTE EVENT LOG — col 3, row 3 onwards -->
+  <div class="panel" id="rerouteLogPanel" style="grid-column:3;grid-row:3;display:none;">
+    <div class="panel-title" style="color:var(--critical);">⚡ Reroute Events</div>
+    <div class="reroute-log" id="rerouteLog"></div>
+  </div>
+
+  <!-- V2V CORRIDOR BROADCAST -->
+  <div class="panel v2v-panel" id="v2vPanel">
+    <div class="v2v-status-row">
+      <div class="panel-title" style="margin-bottom:0;">📡 V2V Corridor Broadcast</div>
+      <div class="v2v-broadcast-badge"><div class="v2v-bcast-dot"></div>BROADCASTING</div>
+    </div>
+
+    <div class="v2v-stats">
+      <div class="v2v-stat">
+        <div class="v2v-stat-val" id="v2vNotified">0</div>
+        <div class="v2v-stat-label">Notified</div>
+      </div>
+      <div class="v2v-stat">
+        <div class="v2v-stat-val green" id="v2vCleared">0</div>
+        <div class="v2v-stat-label">Cleared</div>
+      </div>
+      <div class="v2v-stat">
+        <div class="v2v-stat-val yellow" id="v2vRadius">300m</div>
+        <div class="v2v-stat-label">Broadcast</div>
+      </div>
+    </div>
+
+    <div class="v2v-corridor-bar">
+      <div class="v2v-cbar-label">
+        <span>Corridor Clear</span>
+        <span id="v2vPct">0%</span>
+      </div>
+      <div class="v2v-cbar-track">
+        <div class="v2v-cbar-fill" id="v2vBar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="panel-title" style="font-size:11px;">🚗 Nearby Vehicles</div>
+    <div class="v2v-vehicle-list" id="v2vVehicleList"></div>
+
+    <div class="panel-title" style="font-size:11px;margin-top:12px;">📋 Broadcast Log</div>
+    <div class="v2v-log" id="v2vLog"></div>
+  </div>
+
+  <!-- LIVE VITALS DASHBOARD -->
+  <div class="panel vitals-live-panel" id="vitalsLivePanel">
+    <div class="panel-title">💓 Patient Vitals Monitor — AMB-07</div>
+    <div class="vitals-live-grid">
+      <div class="vcard" id="vcardHR">
+        <div class="vcard-label">❤️ Heart Rate</div>
+        <div class="vcard-value" id="vHR">--</div>
+        <div class="vcard-unit">bpm</div>
+        <div class="vcard-trend trend-stable" id="trendHR">● STABLE</div>
+        <div class="sparkline-wrap"><canvas class="spark" id="sparkHR"></canvas></div>
+      </div>
+      <div class="vcard" id="vcardSPO2">
+        <div class="vcard-label">🫁 SpO₂</div>
+        <div class="vcard-value" id="vSPO2">--</div>
+        <div class="vcard-unit">% oxygen</div>
+        <div class="vcard-trend trend-stable" id="trendSPO2">● NORMAL</div>
+        <div class="sparkline-wrap"><canvas class="spark" id="sparkSPO2"></canvas></div>
+      </div>
+      <div class="vcard" id="vcardBP">
+        <div class="vcard-label">🩸 Blood Pressure</div>
+        <div class="vcard-value" id="vBP">--</div>
+        <div class="vcard-unit">mmHg</div>
+        <div class="vcard-trend trend-stable" id="trendBP">● STABLE</div>
+        <div class="sparkline-wrap"><canvas class="spark" id="sparkBP"></canvas></div>
+      </div>
+      <div class="vcard" id="vcardRR">
+        <div class="vcard-label">🌬️ Resp. Rate</div>
+        <div class="vcard-value" id="vRR">--</div>
+        <div class="vcard-unit">breaths/min</div>
+        <div class="vcard-trend trend-stable" id="trendRR">● NORMAL</div>
+        <div class="sparkline-wrap"><canvas class="spark" id="sparkRR"></canvas></div>
+      </div>
+      <div class="vcard ecg-panel" style="position:relative;">
+        <div class="ecg-header">
+          <div class="ecg-title">⚡ ECG Rhythm</div>
+          <div class="ecg-bpm"><span class="heart-pulse">❤️</span><span id="ecgBPM">--</span> bpm</div>
+        </div>
+        <canvas id="ecgCanvas"></canvas>
+        <div style="margin-top:8px;font-size:10px;font-family:'Share Tech Mono',monospace;color:var(--text-dim);" id="ecgRhythm">AWAITING SIGNAL...</div>
+      </div>
+    </div>
+  </div>
+
+
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ── LIVE CLOCK ─────────────────────────────────────────────────
+function updateClock(){
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  const s = String(now.getSeconds()).padStart(2,'0');
+  document.getElementById('liveTime').textContent = h+':'+m+':'+s;
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// ── PATIENT DATA ───────────────────────────────────────────────
+const patientsData = [
+  {
+    id: 1,
+    name: 'Rajesh Kumar',
+    phone: '9876543210',
+    age: 45,
+    gender: 'M',
+    condition: 'Critical',
+    severity: 'critical',
+    emergencyType: 'Heart Attack',
+    emergencyIcon: '💔',
+    description: 'Severe chest pain, difficulty breathing',
+    distance: 0.4,
+    location: 'Gandhipuram, Coimbatore',
+    hospital: 'KG Hospital',
+    hospitalAddress: 'Govt Arts College Rd, Coimbatore',
+    hospitalDistance: 2.1,
+    incident: [11.0135, 76.9585],
+    hospitalCoords: [11.0069, 76.9551]
+  },
+  {
+    id: 2,
+    name: 'Priya Sharma',
+    phone: '9845612378',
+    age: 32,
+    gender: 'F',
+    condition: 'Moderate',
+    severity: 'moderate',
+    emergencyType: 'Road Accident',
+    emergencyIcon: '🚗',
+    description: 'Two-wheeler collision, leg injury',
+    distance: 0.6,
+    location: 'RS Puram, Coimbatore',
+    hospital: 'Sri Ramakrishna Hospital',
+    hospitalAddress: '395 Sarojini Naidu Rd',
+    hospitalDistance: 3.8,
+    incident: [11.0128, 76.9572],
+    hospitalCoords: [11.0106, 77.0005]
+  },
+  {
+    id: 3,
+    name: 'Arun Patel',
+    phone: '9123456789',
+    age: 58,
+    gender: 'M',
+    condition: 'Critical',
+    severity: 'critical',
+    emergencyType: 'Stroke',
+    emergencyIcon: '🧠',
+    description: 'Sudden paralysis, speech difficulty',
+    distance: 0.5,
+    location: 'Peelamedu, Coimbatore',
+    hospital: 'GKNM Hospital',
+    hospitalAddress: 'Nethaji Rd, Pappanaickenpalayam',
+    hospitalDistance: 4.2,
+    incident: [11.0140, 76.9578],
+    hospitalCoords: [11.0069, 76.9551]
+  },
+  {
+    id: 4,
+    name: 'Lakshmi Menon',
+    phone: '9987654321',
+    age: 67,
+    gender: 'F',
+    condition: 'Stable',
+    severity: 'stable',
+    emergencyType: 'Fall Injury',
+    emergencyIcon: '🤕',
+    description: 'Home fall, possible fracture',
+    distance: 0.7,
+    location: 'Saibaba Colony, Coimbatore',
+    hospital: 'Kovai Medical Center',
+    hospitalAddress: 'Avinashi Rd, Civil Aerodrome',
+    hospitalDistance: 5.3,
+    incident: [11.0125, 76.9595],
+    hospitalCoords: [11.0145, 76.9820]
+  },
+  {
+    id: 5,
+    name: 'Mohammed Ali',
+    phone: '9765432109',
+    age: 41,
+    gender: 'M',
+    condition: 'Moderate',
+    severity: 'moderate',
+    emergencyType: 'Breathing Emergency',
+    emergencyIcon: '🫁',
+    description: 'Severe asthma attack, wheezing',
+    distance: 0.5,
+    location: 'Ukkadam, Coimbatore',
+    hospital: 'PSG Hospitals',
+    hospitalAddress: 'Avinashi Rd, Peelamedu',
+    hospitalDistance: 6.1,
+    incident: [11.0118, 76.9602],
+    hospitalCoords: [11.0250, 76.9700]
+  }
+];
+
+// ── RENDER PATIENT LIST ────────────────────────────────────────
+function renderPatientList() {
+  const container = document.getElementById('patientList');
+  container.innerHTML = '';
+  
+  patientsData.forEach(patient => {
+    const card = document.createElement('div');
+    card.className = `patient-card ${patient.severity}`;
+    card.innerHTML = `
+      <div class="patient-card-header">
+        <div class="patient-card-avatar ${patient.severity}">👤</div>
+        <div class="patient-card-info">
+          <div class="patient-card-name">${patient.name}</div>
+          <div class="patient-card-meta">${patient.age}Y • ${patient.gender} • ${patient.location}</div>
+        </div>
+      </div>
+      <div class="patient-card-badges">
+        <span class="mini-badge ${patient.severity}">${patient.condition}</span>
+        <span class="mini-badge distance">📍 ${patient.distance} km</span>
+      </div>
+      <div class="emergency-type-card">
+        <div class="emergency-icon">${patient.emergencyIcon}</div>
+        <div class="emergency-details">
+          <div class="emergency-title">${patient.emergencyType}</div>
+          <div class="emergency-desc">${patient.description}</div>
+        </div>
+      </div>
+      <button class="patient-card-accept" onclick="acceptPatient(${patient.id})">
+        ✓ Accept Emergency
+      </button>
+    `;
+    container.appendChild(card);
+  });
+}
+
+// ── ACCEPT PATIENT ─────────────────────────────────────────────
+let activePatient = null;
+
+function acceptPatient(patientId) {
+  activePatient = patientsData.find(p => p.id === patientId);
+  if (!activePatient) return;
+  
+  // Hide patient list, show detail panel
+  document.getElementById('patientsListPanel').classList.add('hidden');
+  document.getElementById('patientDetailPanel').classList.add('show');
+  
+  // Render patient details
+  const detailContent = document.getElementById('patientDetailContent');
+  detailContent.innerHTML = `
+    <div class="patient-id-tag">
+      <div class="patient-avatar">👤</div>
+      <div class="patient-info">
+        <h3>${activePatient.name}</h3>
+        <p>${activePatient.age}Y • ${activePatient.gender} • 📞 ${activePatient.phone}</p>
+        <span class="condition-badge ${activePatient.severity}">${activePatient.condition}</span>
+      </div>
+    </div>
+    
+    <div class="hospital-info">
+      <h4>🏥 Destination Hospital</h4>
+      <div class="hospital-detail"><span class="icon">📍</span>${activePatient.hospital}</div>
+      <div class="hospital-detail"><span class="icon">🗺</span>${activePatient.hospitalAddress}</div>
+      <div class="hospital-detail"><span class="icon">📏</span>Distance: ${activePatient.hospitalDistance} km</div>
+      <button class="prealert-btn" id="prealertBtn" onclick="sendHospitalPreAlert()">
+        <div class="pa-dot"></div> Send AI Pre-Alert to Hospital
+      </button>
+      <div class="prealert-box" id="prealertBox">
+        <div class="prealert-box-header">
+          <div class="prealert-box-title">📡 AI Pre-Alert Message</div>
+          <div class="prealert-sent-badge" id="prealertSentBadge" style="display:none;">✓ SENT</div>
+        </div>
+        <div class="prealert-loading" id="prealertLoading" style="display:none;">
+          <div class="pa-ld"></div><div class="pa-ld"></div><div class="pa-ld"></div>
+          <span>Claude AI drafting message...</span>
+        </div>
+        <div class="prealert-body" id="prealertBody"></div>
+        <div class="prealert-footer" id="prealertFooter" style="display:none;">
+          <div class="prealert-time" id="prealertTime"></div>
+          <button class="prealert-copy-btn" onclick="copyPreAlert()">⎘ Copy</button>
+        </div>
+      </div>
+    </div>
+    
+    <div class="panel-title" style="margin-top:16px;">🚨 Emergency Details</div>
+    <div class="emergency-detail-card">
+      <div class="emergency-detail-icon">${activePatient.emergencyIcon}</div>
+      <div class="emergency-detail-info">
+        <div class="emergency-detail-type">${activePatient.emergencyType}</div>
+        <div class="emergency-detail-desc">${activePatient.description}</div>
+        <div class="emergency-detail-location">📍 ${activePatient.location}</div>
+      </div>
+    </div>
+
+    <div class="vitals-notice" style="display:none;"></div>
+
+    <div class="location-card" id="patientLocationCard">
+      <div class="loc-icon">📍</div>
+      <div class="loc-body">
+        <div class="loc-title">Patient Location — Awaiting Pickup</div>
+        <div class="loc-address">${activePatient.location}</div>
+        <div class="loc-coords">${activePatient.incident[0].toFixed(4)}°N, ${activePatient.incident[1].toFixed(4)}°E</div>
+      </div>
+    </div>
+    <div id="miniMapContainer" style="height:160px;border-radius:8px;overflow:hidden;border:1px solid var(--border);margin-bottom:14px;"></div>
+
+    <div class="panel-title" style="margin-top:4px;">📋 Timeline</div>
+    <div class="timeline">
+      <div class="timeline-item done">
+        <div class="tl-time">${new Date(Date.now() - 5*60000).toLocaleTimeString('en-IN',{hour12:false,hour:'2-digit',minute:'2-digit'})}</div>
+        <div class="tl-event">Emergency Call Received<div class="tl-sub">Dispatch initiated</div></div>
+      </div>
+      <div class="timeline-item done">
+        <div class="tl-time">${new Date(Date.now() - 3*60000).toLocaleTimeString('en-IN',{hour12:false,hour:'2-digit',minute:'2-digit'})}</div>
+        <div class="tl-event">Ambulance En Route<div class="tl-sub">ETA: 6 minutes</div></div>
+      </div>
+      <div class="timeline-item active">
+        <div class="tl-time">${new Date().toLocaleTimeString('en-IN',{hour12:false,hour:'2-digit',minute:'2-digit'})}</div>
+        <div class="tl-event">Emergency Accepted<div class="tl-sub">Driver: AMB-07 confirmed</div></div>
+      </div>
+    </div>
+  `;
+  
+  // Update route stats
+  document.getElementById('smartTime').textContent = '15m';
+  document.getElementById('normalTime').textContent = '25m';
+
+  // Update main map with patient location
+  updateMapForPatient(activePatient);
+
+  // ── Start V2V corridor broadcast immediately on route start ───
+  setTimeout(() => startV2VBroadcast(), 800);
+
+  // ── MINI-MAP: show patient pin in side panel ──────────────────
+  setTimeout(() => initMiniMap(activePatient), 100);
+}
+
+let miniMap = null;
+function initMiniMap(patient) {
+  // Destroy previous instance if any
+  if (miniMap) { miniMap.remove(); miniMap = null; }
+
+  const container = document.getElementById('miniMapContainer');
+  if (!container) return;
+
+  miniMap = L.map('miniMapContainer', {
+    zoomControl: false,
+    scrollWheelZoom: false,
+    dragging: false,
+    doubleClickZoom: false,
+    attributionControl: false
+  });
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 17 }).addTo(miniMap);
+
+  miniMap.setView(patient.incident, 15);
+
+  // Pulsing patient pin
+  const pinIcon = L.divIcon({
+    html: `<div style="position:relative;width:36px;height:36px;">
+      <div style="position:absolute;top:0;left:0;width:36px;height:36px;border-radius:50%;background:rgba(255,183,3,0.25);animation:blink 1.2s ease-in-out infinite;"></div>
+      <div style="position:absolute;top:6px;left:6px;width:24px;height:24px;background:#eab308;border:2px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 0 10px #eab308;">👤</div>
+    </div>`,
+    iconSize: [36, 36], iconAnchor: [18, 18], className: ''
+  });
+
+  L.marker(patient.incident, { icon: pinIcon })
+    .addTo(miniMap)
+    .bindPopup(`<b>📍 ${patient.name}</b><br>${patient.location}`)
+    .openPopup();
+
+  // Accuracy circle
+  L.circle(patient.incident, {
+    radius: 80, color: '#eab308', fillColor: '#eab308',
+    fillOpacity: 0.1, weight: 1.5, dashArray: '4 4'
+  }).addTo(miniMap);
+}
+
+// ── ROUTE BARS ─────────────────────────────────────────────────
+const routeData=[{label:"Route A",normal:25,smart:15},{label:"Route B",normal:18,smart:11},{label:"Route C",normal:30,smart:17},{label:"Route D",normal:22,smart:14}];
+const bc=document.getElementById('routeBars');
+routeData.forEach(r=>{
+  const mx=32;
+  bc.innerHTML+=`<div class="bar-row"><div class="bar-label">${r.label} NORM</div><div class="bar-track"><div class="bar-fill slow" style="width:0%" data-t="${(r.normal/mx*100).toFixed(1)}"></div></div><div class="bar-val">${r.normal}m</div></div>
+  <div class="bar-row"><div class="bar-label">${r.label} SMART</div><div class="bar-track"><div class="bar-fill fast" style="width:0%" data-t="${(r.smart/mx*100).toFixed(1)}"></div></div><div class="bar-val">${r.smart}m</div></div>`;
+});
+setTimeout(()=>{document.querySelectorAll('.bar-fill').forEach(el=>{el.style.width=el.dataset.t+'%';});},400);
+
+// ── SIGNALS ────────────────────────────────────────────────────
+const signals=[{name:"SIG-01",wait:"45s",color:"red"},{name:"SIG-02",wait:"30s",color:"yellow"},{name:"SIG-03",wait:"0s",color:"green"},{name:"SIG-04",wait:"60s",color:"red"},{name:"SIG-05",wait:"15s",color:"yellow"},{name:"SIG-06",wait:"0s",color:"green"},{name:"SIG-07",wait:"50s",color:"red"},{name:"SIG-08",wait:"0s",color:"green"}];
+const sg=document.getElementById('signalGrid');
+signals.forEach(s=>{sg.innerHTML+=`<div class="signal-card"><div class="signal-light ${s.color}"></div><div class="s-info"><div class="s-name">${s.name}</div><div class="s-wait">${s.wait}</div></div></div>`;});
+
+// ── LEAFLET MAP ────────────────────────────────────────────────
+let map, ambMarker, smartPoly, normalPoly;
+
+window.addEventListener('load', function(){
+  map = L.map('realMap', {zoomControl:true, scrollWheelZoom:true});
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'© OpenStreetMap contributors', maxZoom:17
+  }).addTo(map);
+
+  // Initial view: show all patients
+  map.setView([11.0120, 76.9600], 13);
+  
+  // Add markers for all patients initially
+  patientsData.forEach(patient => {
+    const color = patient.severity === 'critical' ? '#ef4444' : patient.severity === 'moderate' ? '#eab308' : '#22c55e';
+    const icon = L.divIcon({
+      html: `<div style="background:${color};border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 12px ${color};">📍</div>`,
+      iconSize:[28,28],
+      iconAnchor:[14,14],
+      className:''
+    });
+    L.marker(patient.incident, {icon: icon}).addTo(map).bindPopup(`
+      <b>🚨 ${patient.name}</b><br>
+      ${patient.condition} - ${patient.age}Y<br>
+      ${patient.location}<br>
+      Distance: ${patient.distance} km
+    `);
+  });
+});
+
+function updateMapForPatient(patient) {
+  // Clear existing routes
+  if (normalPoly) map.removeLayer(normalPoly);
+  if (smartPoly) map.removeLayer(smartPoly);
+
+  const inc = patient.incident;
+  const hosp = patient.hospitalCoords;
+
+  // Mid-point helpers — small offsets so routes stay close to real path
+  const midLat = (inc[0] + hosp[0]) / 2;
+  const midLng = (inc[1] + hosp[1]) / 2;
+
+  // Ambulance starts a short distance away from the incident
+  const ambStart = [inc[0] + 0.0035, inc[1] - 0.0030];
+
+  // Normal route: via busier road
+  const normalCoords = [
+    ambStart,
+    [midLat - 0.0025, midLng + 0.001],
+    hosp
+  ];
+
+  // Smart route: direct with one gentle curve through patient
+  const smartCoords = [
+    ambStart,
+    inc,
+    [midLat + 0.0005, midLng + 0.0010],
+    hosp
+  ];
+
+  // Traffic congestion zone marker on normal route
+  L.circle([midLat - 0.0015, midLng + 0.0005], {
+    radius: 120, color:'#ef4444', fillColor:'#ef4444',
+    fillOpacity:0.15, weight:2, dashArray:'5 5'
+  }).addTo(map).bindTooltip('⚠ HIGH CONGESTION', {sticky:true});
+
+  normalPoly = L.polyline(normalCoords, {color:'#ef4444', weight:4, opacity:0.75, dashArray:'10,7'})
+    .addTo(map).bindTooltip('Normal Route — 25 mins', {sticky:true});
+  smartPoly  = L.polyline(smartCoords,  {color:'#22c55e', weight:5, opacity:1})
+    .addTo(map).bindTooltip('✅ Smart Route — 15 mins', {sticky:true});
+
+  const ambIcon  = L.divIcon({html:`<div style="background:#22c55e;border:2px solid #000;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:17px;box-shadow:0 0 14px #22c55e;">🚑</div>`,iconSize:[30,30],iconAnchor:[15,15],className:''});
+  const hospIcon = L.divIcon({html:`<div style="background:#ef4444;border:2px solid #fff;border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 0 14px #ef4444;">🏥</div>`,iconSize:[30,30],iconAnchor:[15,15],className:''});
+  const pinIcon  = L.divIcon({html:`<div style="background:#eab308;border:2px solid #fff;border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;box-shadow:0 0 12px #eab308;">📍</div>`,iconSize:[28,28],iconAnchor:[14,14],className:''});
+
+  ambMarker = L.marker(ambStart, {icon:ambIcon }).addTo(map).bindPopup('<b>🚑 AMB-07</b><br>En route | ETA: 2 mins');
+  L.marker(hosp, {icon:hospIcon}).addTo(map).bindPopup(`<b>🏥 ${patient.hospital}</b><br>${patient.hospitalAddress}<br><b>Destination</b>`);
+  L.marker(inc,  {icon:pinIcon }).addTo(map).bindPopup(`<b>📍 Incident</b><br>${patient.location}<br>${patient.name} — ${patient.condition}`);
+
+  map.fitBounds(L.latLngBounds([...normalCoords, ...smartCoords]), {padding:[30,30]});
+
+  // ── SHARED ACTIVE PATH — ambulance always follows this ─────────
+  window.activeAmbPath = smartCoords;
+  window.ambProgress   = 0;
+  window.pickupFired   = false;
+  window.arrivedFired  = false;
+
+  // Clear any previous animation
+  if (window.ambAnimInterval) clearInterval(window.ambAnimInterval);
+
+  const STEPS = 700;
+  window.ambAnimInterval = setInterval(() => {
+    window.ambProgress = (window.ambProgress + 1 / STEPS) % 1;
+    const pos = interpolatePath(window.activeAmbPath, window.ambProgress);
+    if (ambMarker) ambMarker.setLatLng(pos);
+
+    // ── AUTO PICKUP at ~25% (ambulance reaches patient) ──────────
+    if (window.ambProgress >= 0.23 && window.ambProgress <= 0.29 && !window.pickupFired) {
+      window.pickupFired = true;
+      autoPickupPatient();
+    }
+
+    // ── AUTO ARRIVE at ~95% (ambulance reaches hospital) ─────────
+    if (window.ambProgress >= 0.93 && !window.arrivedFired && window.pickupFired) {
+      window.arrivedFired = true;
+      advanceJourneyStep(3);
+      if (ambMarker) ambMarker.setPopupContent(
+        `<b>🏥 Arrived</b><br>${activePatient?.hospital || 'Hospital'}<br>Patient handed over`
+      );
+    }
+  }, 120);
+}
+
+function interpolatePath(path, progress) {
+  const totalSeg = path.length - 1;
+  const globalT  = progress * totalSeg;
+  const seg      = Math.min(Math.floor(globalT), totalSeg - 1);
+  const localT   = globalT - seg;
+  const a = path[seg], b = path[seg + 1];
+  return [a[0] + (b[0] - a[0]) * localT, a[1] + (b[1] - a[1]) * localT];
+}
+
+window.switchRoute = function(mode, btn){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  btn.classList.add('active');
+  if(mode==='smart'){ 
+    if(smartPoly) map.addLayer(smartPoly); 
+    if(normalPoly) map.removeLayer(normalPoly); 
+  } else if(mode==='normal'){ 
+    if(normalPoly) map.addLayer(normalPoly); 
+    if(smartPoly) map.removeLayer(smartPoly); 
+  } else { 
+    if(smartPoly) map.addLayer(smartPoly); 
+    if(normalPoly) map.addLayer(normalPoly); 
+  }
+};
+
+// Initialize patient list on load
+renderPatientList();
+
+// ── BACK TO LIST ───────────────────────────────────────────────
+function goBackToList() {
+  document.getElementById('patientDetailPanel').classList.remove('show');
+  document.getElementById('patientsListPanel').classList.remove('hidden');
+  document.getElementById('vitalsLivePanel').classList.remove('show');
+  if (miniMap) { miniMap.remove(); miniMap = null; }
+  activePatient       = null;
+  vitalsRunning       = false;
+  prealertSent        = false;
+  autoPrealertFired   = false;
+  autoDestSwitchFired = false;
+  destSwitchHospital  = null;
+  window.pickupFired  = false;
+  window.arrivedFired = false;
+  stopV2VBroadcast();
+  if (destSwitchPoly)  { map.removeLayer(destSwitchPoly);  destSwitchPoly   = null; }
+  if (destSwitchMarker){ map.removeLayer(destSwitchMarker); destSwitchMarker = null; }
+  document.getElementById('destSwitchModal').classList.remove('show');
+  document.getElementById('rerouteOverlay').classList.remove('show');
+}
+
+// ── PICKUP TRIGGER (internal only, no button) ──────────────────
+function triggerPickup() {
+  document.getElementById('vitalsLivePanel').classList.add('show');
+  startVitalsSimulation();
+  startECG();
+  advanceJourneyStep(2);
+}
+
+// ── AUTO PICKUP — called by ambulance animation at 50% ─────────
+function autoPickupPatient() {
+  if (!activePatient) return;
+
+  // Only fire if the patient panel is visible (case accepted)
+  const detailPanel = document.getElementById('patientDetailPanel');
+  if (!detailPanel.classList.contains('show')) return;
+
+  // ── REMOVE location card + mini-map, replace with On Board ────
+  const locCard = document.getElementById('patientLocationCard');
+  const miniMapEl = document.getElementById('miniMapContainer');
+
+  if (locCard) {
+    locCard.style.transition = 'opacity 0.4s';
+    locCard.style.opacity = '0';
+    setTimeout(() => {
+      locCard.outerHTML = `
+        <div class="onboard-card" id="onboardCard">
+          <div class="ob-icon">✅</div>
+          <div class="ob-body">
+            <div class="ob-title">Patient On Board</div>
+            <div class="ob-sub">En route to ${activePatient.hospital}</div>
+          </div>
+        </div>`;
+    }, 400);
+  }
+
+  // Destroy mini-map
+  if (miniMapEl) {
+    miniMapEl.style.transition = 'opacity 0.4s';
+    miniMapEl.style.opacity = '0';
+    setTimeout(() => {
+      if (miniMap) { miniMap.remove(); miniMap = null; }
+      miniMapEl.style.display = 'none';
+    }, 400);
+  }
+
+  // Update ambulance map popup with patient details
+  if (ambMarker) {
+    ambMarker.setPopupContent(
+      `<b>🚑 AMB-07 — Patient On Board</b><br>
+       <b>${activePatient.name}</b> · ${activePatient.age}Y · ${activePatient.gender}<br>
+       <span style="color:#ef4444;font-weight:bold;">${activePatient.emergencyType}</span><br>
+       Dest: ${activePatient.hospital}<br>
+       Condition: <b>${activePatient.condition}</b>`
+    );
+    ambMarker.openPopup();
+  }
+
+  // Show toast notification
+  showPickupToast();
+
+  // Start vitals + ECG
+  if (!vitalsRunning) {
+    document.getElementById('vitalsLivePanel').classList.add('show');
+    startVitalsSimulation();
+    startECG();
+    watchForCriticalPrealert();
+    startV2VBroadcast();
+    watchForDestSwitch();
+  }
+
+  // Advance journey step to "Picked Up"
+  advanceJourneyStep(2);
+
+  // Add timeline entry
+  addTimelineEntry('Patient picked up', 'En route to ' + activePatient.hospital);
+}
+
+// ── JOURNEY STEP ADVANCEMENT ───────────────────────────────────
+function advanceJourneyStep(stepIndex) {
+  // stepIndex: 0=Dispatch, 1=EnRoute, 2=PickedUp, 3=Hospital
+  for (let i = 0; i < 4; i++) {
+    const dot = document.getElementById(`jdot${i}`);
+    if (!dot) continue;
+    dot.classList.remove('done', 'active');
+    if (i < stepIndex) {
+      dot.classList.add('done');
+      dot.textContent = '✓';
+    } else if (i === stepIndex) {
+      dot.classList.add('active');
+      dot.textContent = ['🚀','🚑','👤','🏥'][i];
+    } else {
+      dot.textContent = ['🚀','🚑','👤','🏥'][i];
+    }
+  }
+  // Update fill bar
+  const fill = document.getElementById('journeyFill');
+  if (fill) fill.style.width = `${(stepIndex / 3) * 80}%`;
+}
+
+// ── PICKUP TOAST ───────────────────────────────────────────────
+function showPickupToast() {
+  if (!activePatient) return;
+  const toast = document.getElementById('pickupToast');
+  document.getElementById('toastSub').textContent =
+    `${activePatient.name} · ${activePatient.emergencyType} · En route to ${activePatient.hospital}`;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 4500);
+}
+
+// ── ADD TIMELINE ENTRY ─────────────────────────────────────────
+function addTimelineEntry(event, sub) {
+  const timeline = document.querySelector('.timeline');
+  if (!timeline) return;
+  // Mark previous active as done
+  timeline.querySelectorAll('.timeline-item.active').forEach(el => {
+    el.classList.remove('active');
+    el.classList.add('done');
+  });
+  const now = new Date().toLocaleTimeString('en-IN',{hour12:false,hour:'2-digit',minute:'2-digit'});
+  const div = document.createElement('div');
+  div.className = 'timeline-item active';
+  div.innerHTML = `<div class="tl-time">${now}</div><div class="tl-event">${event}<div class="tl-sub">${sub}</div></div>`;
+  timeline.appendChild(div);
+  div.scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+
+// ── VITALS SIMULATION ──────────────────────────────────────────
+let vitalsRunning = false;
+const vitalsHistory = { HR: [], SPO2: [], BP: [], RR: [] };
+
+function getVitalsBase(patient) {
+  if (!patient) return { HR: 80, SPO2: 97, BPS: 120, BPD: 80, RR: 16 };
+  const crit = patient.severity === 'critical';
+  const mod  = patient.severity === 'moderate';
+  return {
+    HR:  crit ? 118 : mod ? 98 : 78,
+    SPO2: crit ? 88 : mod ? 93 : 98,
+    BPS: crit ? 165 : mod ? 140 : 122,
+    BPD: crit ? 105 : mod ? 90 : 78,
+    RR:  crit ? 26 : mod ? 22 : 16
+  };
+}
+
+function jitter(val, range) {
+  return Math.round(val + (Math.random() - 0.5) * range * 2);
+}
+
+function startVitalsSimulation() {
+  vitalsRunning = true;
+  const base = getVitalsBase(activePatient);
+  Object.keys(vitalsHistory).forEach(k => vitalsHistory[k] = []);
+
+  function tick() {
+    if (!vitalsRunning) return;
+    const hr   = jitter(base.HR, 4);
+    const spo2 = Math.min(100, jitter(base.SPO2, 1));
+    const bps  = jitter(base.BPS, 5);
+    const bpd  = jitter(base.BPD, 3);
+    const rr   = jitter(base.RR, 2);
+
+    vitalsHistory.HR.push(hr);   if (vitalsHistory.HR.length > 20)   vitalsHistory.HR.shift();
+    vitalsHistory.SPO2.push(spo2); if (vitalsHistory.SPO2.length > 20) vitalsHistory.SPO2.shift();
+    vitalsHistory.BP.push(bps);  if (vitalsHistory.BP.length > 20)   vitalsHistory.BP.shift();
+    vitalsHistory.RR.push(rr);   if (vitalsHistory.RR.length > 20)   vitalsHistory.RR.shift();
+
+    // Update values
+    document.getElementById('vHR').textContent = hr;
+    document.getElementById('vSPO2').textContent = spo2;
+    document.getElementById('vBP').textContent = `${bps}/${bpd}`;
+    document.getElementById('vRR').textContent = rr;
+    document.getElementById('ecgBPM').textContent = hr;
+
+    // Status classes
+    setVitalStatus('vcardHR','trendHR', hr, 60, 100, 50, 130);
+    setVitalStatus('vcardSPO2','trendSPO2', spo2, 95, 100, 90, 94, true);
+    setVitalStatus('vcardBP','trendBP', bps, 90, 140, 80, 160);
+    setVitalStatus('vcardRR','trendRR', rr, 12, 20, 10, 25);
+
+    // Draw sparklines
+    drawSparkline('sparkHR', vitalsHistory.HR, '#ef4444');
+    drawSparkline('sparkSPO2', vitalsHistory.SPO2, '#f97316');
+    drawSparkline('sparkBP', vitalsHistory.BP, '#eab308');
+    drawSparkline('sparkRR', vitalsHistory.RR, '#22c55e');
+
+    setTimeout(tick, 1200);
+  }
+  tick();
+}
+
+function setVitalStatus(cardId, trendId, val, normalLow, normalHigh, dangerLow, dangerHigh, invertTrend) {
+  const card  = document.getElementById(cardId);
+  const trend = document.getElementById(trendId);
+  card.classList.remove('danger','warn','ok');
+  trend.classList.remove('trend-up','trend-down','trend-stable');
+  if (val < dangerLow || val > dangerHigh) {
+    card.classList.add('danger');
+    trend.classList.add('trend-up');
+    trend.textContent = val > dangerHigh ? '▲ HIGH' : '▼ LOW';
+  } else if (val < normalLow || val > normalHigh) {
+    card.classList.add('warn');
+    trend.classList.add('trend-down');
+    trend.textContent = '⚠ WATCH';
+  } else {
+    card.classList.add('ok');
+    trend.classList.add('trend-stable');
+    trend.textContent = '● STABLE';
+  }
+}
+
+function drawSparkline(canvasId, data, color) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || data.length < 2) return;
+  canvas.width = canvas.offsetWidth || 200;
+  canvas.height = 40;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const min = Math.min(...data) - 2;
+  const max = Math.max(...data) + 2;
+  const range = max - min || 1;
+  const w = canvas.width, h = canvas.height;
+  const stepX = w / (data.length - 1);
+  ctx.beginPath();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
+  data.forEach((v,i) => {
+    const x = i * stepX;
+    const y = h - ((v - min) / range) * (h - 4) - 2;
+    i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+  // Fill area
+  ctx.lineTo(w, h); ctx.lineTo(0, h); ctx.closePath();
+  ctx.fillStyle = color + '18';
+  ctx.fill();
+}
+
+// ── ECG CANVAS ─────────────────────────────────────────────────
+let ecgAnim, ecgX = 0, ecgData = [];
+function generateECGSegment() {
+  const seg = [0,0,0.05,0.1,0.08,0,-0.1,-0.15,-0.1,0,0,0.05,1.2,0.8,-0.3,0.2,0.15,0.1,0.08,0.06,0.04,0.02,0,0,0,0.1,0.15,0.1,0,0,0,0,0,0];
+  return seg.map(v => v + (Math.random()-0.5)*0.04);
+}
+function startECG() {
+  const canvas = document.getElementById('ecgCanvas');
+  if (!canvas) return;
+  canvas.width = canvas.offsetWidth || 400;
+  canvas.height = 80;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const mid = h / 2;
+  const scale = 28;
+  let pos = 0;
+  for (let i = 0; i < 8; i++) ecgData.push(...generateECGSegment());
+
+  document.getElementById('ecgRhythm').textContent = 'SINUS RHYTHM — NORMAL';
+  document.getElementById('ecgRhythm').style.color = 'var(--safe)';
+
+  function draw() {
+    ctx.fillStyle = 'rgba(13,31,60,0.15)';
+    ctx.fillRect(0,0,w,h);
+    // grid lines
+    ctx.strokeStyle = 'rgba(249,115,22,0.06)';
+    ctx.lineWidth = 0.5;
+    for (let gx = 0; gx < w; gx += 20) { ctx.beginPath(); ctx.moveTo(gx,0); ctx.lineTo(gx,h); ctx.stroke(); }
+    for (let gy = 0; gy < h; gy += 20) { ctx.beginPath(); ctx.moveTo(0,gy); ctx.lineTo(w,gy); ctx.stroke(); }
+    // ECG line
+    ctx.beginPath();
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#ef4444';
+    ctx.shadowBlur = 8;
+    const visible = Math.min(ecgData.length, w);
+    for (let i = 0; i < visible; i++) {
+      const idx = (pos + i) % ecgData.length;
+      const x = i;
+      const y = mid - ecgData[idx] * scale;
+      i === 0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    pos = (pos + 1) % ecgData.length;
+    if (ecgData.length < 500) ecgData.push(...generateECGSegment());
+    ecgAnim = requestAnimationFrame(draw);
+  }
+  draw();
+}
+
+// ── AUTO-REROUTING ENGINE ──────────────────────────────────────
+
+const rerouteScenarios = {
+  critical: {
+    icon: '💔',
+    subtitle: 'PATIENT VITALS CRITICAL — NEAREST HOSPITAL RECALCULATED',
+    reason: 'Patient HR spiked to 148 bpm and SpO₂ dropped to 82% — condition is life-threatening. Rerouting to closest trauma center with cardiac ICU.',
+    oldETA: '18 min', newETA: '9 min',
+    oldHosp: 'Sri Ramakrishna Hospital', newHosp: 'KG Hospital (Trauma)',
+    logType: 'critical', logMsg: 'Patient went critical (HR 148, SpO₂ 82%) — nearest hospital recalculated',
+    mapColor: '#ef4444'
+  },
+  traffic: {
+    icon: '🚗',
+    subtitle: 'HIGH CONGESTION DETECTED — ALTERNATE ROUTE FOUND',
+    reason: 'DB Road reports 22-minute delay due to heavy congestion near Gandhipuram junction. Smart routing has found a clear alternate saving 14 minutes.',
+    oldETA: '25 min', newETA: '11 min',
+    oldHosp: 'Current Route via DB Road', newHosp: 'Alternate via Race Course Rd',
+    logType: 'traffic', logMsg: 'High traffic on DB Road (22 min delay) — rerouted via Race Course Rd',
+    mapColor: '#eab308'
+  },
+  blocked: {
+    icon: '🚧',
+    subtitle: 'ROAD CLOSURE DETECTED — EMERGENCY BYPASS ACTIVE',
+    reason: 'Avinashi Road is blocked ahead due to an accident. Emergency bypass route via Nehru Street and Trichy Road is now active.',
+    oldETA: '20 min', newETA: '13 min',
+    oldHosp: 'Avinashi Rd (BLOCKED)', newHosp: 'Bypass: Nehru St → Trichy Rd',
+    logType: 'blocked', logMsg: 'Road closure on Avinashi Rd — bypass activated via Nehru St',
+    mapColor: '#ef4444'
+  }
+};
+
+let activeRerouteTrigger = null;
+let reroutePoly = null;
+let vitalsWatcher = null;
+
+function triggerReroute(type) {
+  if (!activePatient) {
+    // Demo even without patient picked up
+    showDemoRerouteModal(type);
+    return;
+  }
+  activeRerouteTrigger = type;
+  showRerouteModal(type);
+}
+
+function showDemoRerouteModal(type) {
+  activeRerouteTrigger = type;
+  showRerouteModal(type);
+}
+
+function showRerouteModal(type) {
+  const s = rerouteScenarios[type];
+  document.getElementById('modalIcon').textContent     = s.icon;
+  document.getElementById('modalSubtitle').textContent = s.subtitle;
+  document.getElementById('modalReason').textContent   = s.reason;
+  document.getElementById('modalOldETA').textContent   = s.oldETA;
+  document.getElementById('modalNewETA').textContent   = s.newETA;
+  document.getElementById('modalOldHosp').textContent  = s.oldHosp;
+  document.getElementById('modalNewHosp').textContent  = s.newHosp;
+
+  document.getElementById('rerouteOverlay').classList.add('show');
+  document.getElementById('rerouteModal').classList.add('show');
+
+  // Flash vitals card red if critical trigger
+  if (type === 'critical') {
+    ['vcardHR','vcardSPO2'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.classList.add('danger'); }
+    });
+    // Spike the vitals display
+    const hrEl = document.getElementById('vHR');
+    const spo2El = document.getElementById('vSPO2');
+    if (hrEl) hrEl.textContent = '148';
+    if (spo2El) spo2El.textContent = '82';
+  }
+}
+
+function confirmReroute() {
+  const type = activeRerouteTrigger;
+  const s = rerouteScenarios[type];
+
+  // Hide modal
+  document.getElementById('rerouteOverlay').classList.remove('show');
+  document.getElementById('rerouteModal').classList.remove('show');
+
+  // Draw new route on map
+  if (map && activePatient) {
+    drawReroutePath(type);
+  }
+
+  // Update ETA display
+  document.getElementById('smartTime').textContent = s.newETA;
+
+  // Log the event
+  addRerouteLog(s.logType, s.logMsg);
+
+  // Show reroute log panel
+  document.getElementById('rerouteLogPanel').style.display = 'block';
+
+  // Add resolved log after 5s
+  setTimeout(() => {
+    addRerouteLog('resolved', `New route confirmed — ETA ${s.newETA} → ${s.newHosp}`);
+  }, 5000);
+
+  activeRerouteTrigger = null;
+}
+
+function dismissReroute() {
+  document.getElementById('rerouteOverlay').classList.remove('show');
+  document.getElementById('rerouteModal').classList.remove('show');
+  addRerouteLog('resolved', 'Driver dismissed reroute — continuing on current route');
+  document.getElementById('rerouteLogPanel').style.display = 'block';
+  activeRerouteTrigger = null;
+}
+
+function drawReroutePath(type) {
+  const s = rerouteScenarios[type];
+  if (!activePatient) return;
+  const inc  = activePatient.incident;
+  const hosp = activePatient.hospitalCoords;
+  const midLat = (inc[0] + hosp[0]) / 2;
+  const midLng = (inc[1] + hosp[1]) / 2;
+
+  // Remove old reroute poly
+  if (reroutePoly) map.removeLayer(reroutePoly);
+
+  // Build tight reroute paths — small offsets per scenario
+  const offsets = {
+    critical: [[-0.0015, -0.0010], [-0.0008,  0.0015]],
+    traffic:  [[ 0.0018, -0.0012], [ 0.0010,  0.0020]],
+    blocked:  [[-0.0010,  0.0018], [ 0.0012,  0.0015]]
+  };
+  const wps = offsets[type] || offsets.critical;
+
+  // Start from ambulance's current position for seamless handoff
+  const currentPos = ambMarker ? ambMarker.getLatLng() : inc;
+  const newCoords = [
+    [currentPos.lat, currentPos.lng],
+    ...wps.map(([dlat, dlng]) => [midLat + dlat, midLng + dlng]),
+    hosp
+  ];
+
+  reroutePoly = L.polyline(newCoords, {
+    color: s.mapColor,
+    weight: 6,
+    opacity: 1,
+    dashArray: type === 'critical' ? null : '8,5'
+  }).addTo(map).bindTooltip(`🔄 REROUTED — ETA ${s.newETA}`, {sticky:true});
+
+  // Flash the new route 3 times then stay solid
+  let flashCount = 0;
+  const flashInterval = setInterval(() => {
+    reroutePoly.setStyle({opacity: flashCount % 2 === 0 ? 0.25 : 1});
+    flashCount++;
+    if (flashCount > 5) { clearInterval(flashInterval); reroutePoly.setStyle({opacity:1}); }
+  }, 280);
+
+  // ── KEY FIX: switch ambulance animation to new path immediately ──
+  window.activeAmbPath = newCoords;
+  // Reset progress so ambulance starts from current position
+  window.ambProgress = 0;
+
+  // Add blockage marker at the spot being avoided
+  if (type === 'traffic' || type === 'blocked') {
+    const blockLat = midLat - 0.0012;
+    const blockLng = midLng + 0.0005;
+    const blockIcon = L.divIcon({
+      html:`<div style="background:${s.mapColor};border:2px solid #fff;border-radius:6px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 0 14px ${s.mapColor};">${type==='blocked'?'🚧':'🚗'}</div>`,
+      iconSize:[30,30], iconAnchor:[15,15], className:''
+    });
+    L.marker([blockLat, blockLng], {icon:blockIcon}).addTo(map)
+      .bindPopup(`<b>${type==='blocked'?'🚧 Road Blocked':'🚗 High Traffic'}</b><br>Route bypassed`).openPopup();
+  }
+
+  map.fitBounds(reroutePoly.getBounds(), {padding:[40,40]});
+}
+
+function addRerouteLog(type, msg) {
+  const log = document.getElementById('rerouteLog');
+  if (!log) return;
+  const now = new Date().toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const div = document.createElement('div');
+  div.className = `rlog-item ${type}`;
+  div.innerHTML = `<span class="rlog-time">${now}</span><span class="rlog-text">${msg}</span>`;
+  log.prepend(div);
+}
+
+// ── WATCH VITALS FOR AUTO-TRIGGER ─────────────────────────────
+// After pickup, automatically watch for critical vitals and auto-trigger
+const _origStartVitals = startVitalsSimulation;
+window.startVitalsSimulation = function() {
+  _origStartVitals();
+  startVitalsWatcher();
+};
+
+function startVitalsWatcher() {
+  let alreadyTriggered = false;
+  vitalsWatcher = setInterval(() => {
+    if (alreadyTriggered) return;
+    const hr = parseInt(document.getElementById('vHR')?.textContent) || 0;
+    const spo2 = parseInt(document.getElementById('vSPO2')?.textContent) || 100;
+    if ((hr > 140 || hr < 45 || spo2 < 85) && activePatient?.severity === 'critical') {
+      alreadyTriggered = true;
+      clearInterval(vitalsWatcher);
+      setTimeout(() => triggerReroute('critical'), 1500);
+    }
+  }, 3000);
+}
+
+// ── DESTINATION SWITCH ENGINE (critical cases only) ────────────
+
+// Alternate hospitals for destination switching
+const ALTERNATE_HOSPITALS = [
+  { name: 'KG Hospital (Trauma ICU)',      address: 'Govt Arts College Rd',    eta: '7 min',  cap: 'Cardiac ICU · Cath Lab · Trauma',   coords: [11.0069, 76.9551] },
+  { name: 'GKNM Hospital (Neuro ICU)',     address: 'Nethaji Rd, Pappanicken', eta: '9 min',  cap: 'Neuro ICU · CT Scanner · Stroke Unit', coords: [11.0106, 77.0005] },
+  { name: 'PSG Hospitals (Multi-ICU)',     address: 'Avinashi Rd, Peelamedu',  eta: '11 min', cap: 'MICU · Ventilator · Burns Unit',     coords: [11.0250, 76.9700] },
+  { name: 'Kovai Medical Center (CICU)',   address: 'Avinashi Rd, Aerodrome',  eta: '8 min',  cap: 'Cardiac ICU · ECMO · Cath Lab',      coords: [11.0145, 76.9820] },
+];
+
+let destSwitchHospital  = null;
+let destSwitchMarker    = null;
+let destSwitchPoly      = null;
+let autoDestSwitchFired = false;
+
+function triggerDestSwitch(autoTriggered = false) {
+  if (!activePatient) { alert('Accept a patient first to demo destination switching.'); return; }
+
+  // Pick a hospital different from the current one
+  const current = activePatient.hospital;
+  const options = ALTERNATE_HOSPITALS.filter(h => !h.name.includes(current.split(' ')[0]));
+  destSwitchHospital = options[Math.floor(Math.random() * options.length)];
+
+  // Build vitals chips
+  const hr   = document.getElementById('vHR')?.textContent || '152';
+  const spo2 = document.getElementById('vSPO2')?.textContent || '81';
+  document.getElementById('dsVitalsRow').innerHTML = `
+    <div class="ds-vital-chip">❤️ HR ${hr} bpm</div>
+    <div class="ds-vital-chip">🫁 SpO₂ ${spo2}%</div>
+    <div class="ds-vital-chip">⚠ LIFE-CRITICAL</div>`;
+
+  // Reason based on patient type
+  const reasons = {
+    'Heart Attack':         `Patient HR at ${hr} bpm with SpO₂ ${spo2}% — STEMI protocol activated. Current destination lacks cath lab availability. Nearest cardiac ICU with open cath lab is ${destSwitchHospital.name}. Golden hour window: ~4 minutes remaining.`,
+    'Stroke':               `Patient presenting with severe neurological deterioration. SpO₂ ${spo2}% indicates cerebral hypoxia. ${destSwitchHospital.name} has on-call neurologist and CT scanner available immediately — 6 minutes closer than current destination.`,
+    'Road Accident':        `Patient vitals critically unstable (HR ${hr}, SpO₂ ${spo2}%). Requires immediate trauma bay and blood bank. ${destSwitchHospital.name} has trauma team on standby and is ${destSwitchHospital.eta} away vs current ETA of 18 min.`,
+    'Breathing Emergency':  `Severe respiratory failure — SpO₂ ${spo2}% requires immediate ventilator support. ${destSwitchHospital.name} has available ICU ventilator bed confirmed. Current destination ICU at capacity.`,
+    'Fall Injury':          `Patient condition escalated beyond initial assessment. HR ${hr} bpm indicates internal bleeding risk. Switching to facility with trauma surgery capability.`,
+  };
+  const reason = reasons[activePatient.emergencyType] || `Life-threatening vitals (HR ${hr}, SpO₂ ${spo2}%) require ICU-level care not available at current destination.`;
+  document.getElementById('dsReason').textContent = reason;
+
+  // Fill hospital compare
+  document.getElementById('dsOldHosp').textContent = activePatient.hospital;
+  document.getElementById('dsOldETA').textContent  = '18 min (current route)';
+  document.getElementById('dsOldCap').textContent  = 'Standard ER';
+  document.getElementById('dsNewHosp').textContent = destSwitchHospital.name;
+  document.getElementById('dsNewETA').textContent  = destSwitchHospital.eta + ' ↓ faster';
+  document.getElementById('dsNewCap').textContent  = destSwitchHospital.cap;
+
+  // Flash border red
+  document.getElementById('rerouteOverlay').classList.add('show');
+  document.getElementById('destSwitchModal').classList.add('show');
+
+  // Spike vitals display for visual effect
+  const hrEl   = document.getElementById('vHR');
+  const spo2El = document.getElementById('vSPO2');
+  if (hrEl)   hrEl.textContent   = '152';
+  if (spo2El) spo2El.textContent = '81';
+  ['vcardHR','vcardSPO2','vcardBP'].forEach(id => {
+    document.getElementById(id)?.classList.add('danger');
+  });
+}
+
+function confirmDestSwitch() {
+  document.getElementById('rerouteOverlay').classList.remove('show');
+  document.getElementById('destSwitchModal').classList.remove('show');
+
+  if (!destSwitchHospital || !activePatient) return;
+
+  // Update active patient destination
+  const prevHospital = activePatient.hospital;
+  activePatient.hospital        = destSwitchHospital.name;
+  activePatient.hospitalAddress = destSwitchHospital.address;
+  activePatient.hospitalCoords  = destSwitchHospital.coords;
+
+  // Update hospital info panel in sidebar
+  const hospPanel = document.querySelector('.hospital-info');
+  if (hospPanel) {
+    hospPanel.querySelector('h4').innerHTML = `🏥 Destination Changed <span style="font-size:11px;color:#a855f7;font-family:'Share Tech Mono',monospace;">▲ SWITCHED</span>`;
+    const details = hospPanel.querySelectorAll('.hospital-detail');
+    if (details[0]) details[0].innerHTML = `<span class="icon">📍</span>${destSwitchHospital.name}`;
+    if (details[1]) details[1].innerHTML = `<span class="icon">🗺</span>${destSwitchHospital.address}`;
+    if (details[2]) details[2].innerHTML = `<span class="icon">⚡</span>ETA: ${destSwitchHospital.eta} (recalculated)`;
+  }
+
+  // Draw new route to new hospital on map
+  drawDestSwitchRoute();
+
+  // Log it
+  addRerouteLog('critical', `🏥 DESTINATION SWITCHED: ${prevHospital} → ${destSwitchHospital.name} (${destSwitchHospital.eta})`);
+  document.getElementById('rerouteLogPanel').style.display = 'block';
+  addTimelineEntry('Destination Changed', `Rerouted to ${destSwitchHospital.name} — life-critical protocol`);
+
+  // Show toast
+  document.getElementById('destChangedToastSub').textContent =
+    `${destSwitchHospital.name} · ETA ${destSwitchHospital.eta} · ICU on standby`;
+  showDestChangedToast();
+
+  // V2V re-broadcast to new corridor
+  v2vLog(`🏥 Destination switched — rebroadcasting new corridor to ${destSwitchHospital.name}`);
+  v2vLog(`📨 All vehicles on new corridor being alerted...`);
+
+  // Auto-trigger AI pre-alert to new hospital
+  setTimeout(() => {
+    if (!prealertSent) sendHospitalPreAlert(true);
+    else { prealertSent = false; sendHospitalPreAlert(true); }
+  }, 1200);
+
+  destSwitchHospital = null;
+}
+
+function dismissDestSwitch() {
+  document.getElementById('rerouteOverlay').classList.remove('show');
+  document.getElementById('destSwitchModal').classList.remove('show');
+  addRerouteLog('resolved', 'Destination switch dismissed — continuing to original hospital');
+  document.getElementById('rerouteLogPanel').style.display = 'block';
+  destSwitchHospital = null;
+}
+
+function drawDestSwitchRoute() {
+  if (!activePatient || !map) return;
+
+  // Remove existing reroute/smart polys
+  if (destSwitchPoly) map.removeLayer(destSwitchPoly);
+  if (destSwitchMarker) map.removeLayer(destSwitchMarker);
+
+  const currentPos = ambMarker ? ambMarker.getLatLng() : activePatient.incident;
+  const newHosp    = activePatient.hospitalCoords;
+  const midLat     = (currentPos.lat + newHosp[0]) / 2;
+  const midLng     = (currentPos.lng + newHosp[1]) / 2;
+
+  const newCoords = [
+    [currentPos.lat, currentPos.lng],
+    [midLat + 0.0010, midLng - 0.0015],
+    [midLat - 0.0008, midLng + 0.0012],
+    newHosp
+  ];
+
+  // Purple route line — visually distinct from green (smart) and yellow (reroute)
+  destSwitchPoly = L.polyline(newCoords, {
+    color: '#9333ea', weight: 6, opacity: 1
+  }).addTo(map).bindTooltip(`🏥 NEW DESTINATION — ${activePatient.hospital}`, { sticky: true });
+
+  // Flash the line 4 times
+  let fc = 0;
+  const fi = setInterval(() => {
+    destSwitchPoly.setStyle({ opacity: fc % 2 === 0 ? 0.2 : 1 });
+    fc++;
+    if (fc > 7) { clearInterval(fi); destSwitchPoly.setStyle({ opacity: 1 }); }
+  }, 250);
+
+  // New hospital marker (purple)
+  const newHospIcon = L.divIcon({
+    html: `<div style="background:#9333ea;border:2px solid #fff;border-radius:6px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 18px #9333ea;">🏥</div>`,
+    iconSize: [34, 34], iconAnchor: [17, 17], className: ''
+  });
+  destSwitchMarker = L.marker(newHosp, { icon: newHospIcon })
+    .addTo(map)
+    .bindPopup(`<b>🏥 NEW DESTINATION</b><br>${activePatient.hospital}<br>${activePatient.hospitalAddress}<br><b style="color:#9333ea">⚡ ICU on standby</b>`)
+    .openPopup();
+
+  // Switch ambulance path
+  window.activeAmbPath = newCoords;
+  window.ambProgress   = 0;
+
+  map.fitBounds(L.latLngBounds(newCoords), { padding: [40, 40] });
+}
+
+function showDestChangedToast() {
+  const toast = document.getElementById('destChangedToast');
+  if (!toast) return;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 5000);
+}
+
+// Auto-trigger destination switch when vitals are TRULY critical
+// Separate threshold from reroute: HR > 150 OR SpO2 < 82
+function watchForDestSwitch() {
+  autoDestSwitchFired = false;
+  const interval = setInterval(() => {
+    if (autoDestSwitchFired || !activePatient) { clearInterval(interval); return; }
+    const hr   = parseInt(document.getElementById('vHR')?.textContent) || 0;
+    const spo2 = parseInt(document.getElementById('vSPO2')?.textContent) || 100;
+    if ((hr > 150 || spo2 < 82) && activePatient.severity === 'critical') {
+      autoDestSwitchFired = true;
+      clearInterval(interval);
+      setTimeout(() => triggerDestSwitch(true), 2000);
+    }
+  }, 3500);
+}
+
+// ── V2V CORRIDOR BROADCAST ENGINE ─────────────────────────────
+
+const V2V_VEHICLES = [
+  { id: 'TN33-AB-1042', type: '🚗', label: 'Sedan' },
+  { id: 'TN33-CD-7821', type: '🛵', label: 'Two-Wheeler' },
+  { id: 'TN33-EF-3309', type: '🚕', label: 'Auto-Rickshaw' },
+  { id: 'TN33-GH-5517', type: '🚐', label: 'Minivan' },
+  { id: 'TN33-IJ-9943', type: '🚛', label: 'Truck' },
+  { id: 'TN33-KL-2278', type: '🚗', label: 'Hatchback' },
+];
+
+let v2vState = [];       // live state per vehicle
+let v2vInterval = null;
+let v2vCircle = null;    // pulsing radius on map
+let v2vVehMarkers = [];  // car markers on map
+
+function startV2VBroadcast() {
+  const panel = document.getElementById('v2vPanel');
+  if (panel) panel.classList.add('show');
+
+  // Reset state
+  v2vState = V2V_VEHICLES.map(v => ({ ...v, status: 'waiting', dist: null, mapMarker: null }));
+  renderV2VList();
+  updateV2VStats();
+  v2vLog('V2V broadcast started — AMB-07 transmitting on 5.9 GHz DSRC');
+  v2vLog('Scanning corridor ahead for registered vehicles...');
+  v2vLog('Note: broadcast range reduced near high-rise zones (known limitation)');
+
+  // Draw broadcast radius circle on map
+  if (v2vCircle) map.removeLayer(v2vCircle);
+  v2vVehMarkers.forEach(m => map.removeLayer(m));
+  v2vVehMarkers = [];
+
+  // Spawn vehicle markers along the smart route
+  if (window.activeAmbPath && window.activeAmbPath.length > 1) {
+    spawnV2VVehicles();
+  }
+
+  // Start the rolling alert loop
+  let alertIdx = 0;
+  if (v2vInterval) clearInterval(v2vInterval);
+  v2vInterval = setInterval(() => {
+    if (!activePatient) { clearInterval(v2vInterval); return; }
+
+    // Update broadcast circle position to match ambulance
+    const ambPos = ambMarker ? ambMarker.getLatLng() : null;
+    if (ambPos) {
+      if (v2vCircle) map.removeLayer(v2vCircle);
+      v2vCircle = L.circle(ambPos, {
+        radius: 300,
+        color: '#f97316',
+        fillColor: '#f97316',
+        fillOpacity: 0.05,
+        weight: 1.5,
+        dashArray: '6 4'
+      }).addTo(map).bindTooltip('📡 V2V Broadcast Zone — 300m', { sticky: true });
+    }
+
+    // Sequentially alert then clear each vehicle
+    if (alertIdx < v2vState.length) {
+      const veh = v2vState[alertIdx];
+      if (veh.status === 'waiting') {
+        const dist = Math.round(80 + Math.random() * 220);
+        veh.status = 'alerted';
+        veh.dist = dist;
+        renderV2VList();
+        updateV2VStats();
+        v2vLog(`📨 Alert sent → ${veh.id} (${dist}m ahead) — ${veh.type} ${veh.label}`);
+        // Update marker to yellow
+        updateV2VMarker(alertIdx, 'alerted');
+
+        // Clear this vehicle after 3–5s
+        setTimeout(() => {
+          veh.status = 'cleared';
+          renderV2VList();
+          updateV2VStats();
+          v2vLog(`✅ ${veh.id} acknowledged — pulling aside`);
+          updateV2VMarker(alertIdx, 'cleared');
+          // animate marker off-path
+          animateVehicleAside(alertIdx);
+        }, 3000 + Math.random() * 2000);
+
+        alertIdx++;
+      }
+    }
+  }, 2800);
+}
+
+function spawnV2VVehicles() {
+  const path = window.activeAmbPath;
+  V2V_VEHICLES.forEach((veh, i) => {
+    // Spread vehicles along 20%–90% of the route
+    const t = 0.2 + (i / V2V_VEHICLES.length) * 0.7;
+    const pos = interpolatePath(path, t);
+    // Slight lateral offset so they're on the road but not on centre line
+    const latOff = (Math.random() - 0.5) * 0.0006;
+    const lngOff = (Math.random() - 0.5) * 0.0006;
+    const vehPos = [pos[0] + latOff, pos[1] + lngOff];
+
+    const icon = L.divIcon({
+      html: `<div id="v2vMkr${i}" style="background:#1a3a6e;border:2px solid #4a6fa5;border-radius:6px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;font-size:15px;transition:all 0.4s;">${veh.type}</div>`,
+      iconSize: [28, 28], iconAnchor: [14, 14], className: ''
+    });
+    const marker = L.marker(vehPos, { icon }).addTo(map)
+      .bindPopup(`<b>${veh.type} ${veh.id}</b><br>${veh.label}<br>Status: Awaiting V2V alert`);
+    v2vVehMarkers.push({ marker, baseLat: vehPos[0], baseLng: vehPos[1] });
+    v2vState[i].mapPos = vehPos;
+  });
+}
+
+function updateV2VMarker(idx, status) {
+  const el = document.getElementById(`v2vMkr${idx}`);
+  if (!el) return;
+  if (status === 'alerted') {
+    el.style.background = '#7a4a00';
+    el.style.borderColor = '#eab308';
+    el.style.boxShadow = '0 0 10px #eab308';
+  } else if (status === 'cleared') {
+    el.style.background = '#003a1a';
+    el.style.borderColor = '#22c55e';
+    el.style.boxShadow = '0 0 10px #22c55e';
+  }
+}
+
+function animateVehicleAside(idx) {
+  const entry = v2vVehMarkers[idx];
+  if (!entry) return;
+  const { marker, baseLat, baseLng } = entry;
+  // Move vehicle laterally off the route (simulate pulling aside)
+  const aside = [baseLat + 0.0005, baseLng + 0.0005];
+  marker.setLatLng(aside);
+  marker.setPopupContent(`<b>${V2V_VEHICLES[idx].type} ${V2V_VEHICLES[idx].id}</b><br>${V2V_VEHICLES[idx].label}<br><b style="color:#22c55e">✅ Corridor cleared</b>`);
+}
+
+function stopV2VBroadcast() {
+  if (v2vInterval) { clearInterval(v2vInterval); v2vInterval = null; }
+  if (v2vCircle) { map.removeLayer(v2vCircle); v2vCircle = null; }
+  v2vVehMarkers.forEach(e => map.removeLayer(e.marker));
+  v2vVehMarkers = [];
+  const panel = document.getElementById('v2vPanel');
+  if (panel) panel.classList.remove('show');
+}
+
+function renderV2VList() {
+  const list = document.getElementById('v2vVehicleList');
+  if (!list) return;
+  list.innerHTML = '';
+  v2vState.forEach(veh => {
+    const distTxt = veh.dist ? `${veh.dist}m ahead` : 'Scanning...';
+    const statusLabel = veh.status === 'waiting' ? 'SCANNING' : veh.status === 'alerted' ? 'ALERTED' : 'CLEARED';
+    list.innerHTML += `
+      <div class="v2v-veh-row ${veh.status}">
+        <div class="v2v-veh-icon">${veh.type}</div>
+        <div class="v2v-veh-info">
+          <div class="v2v-veh-id">${veh.id}</div>
+          <div class="v2v-veh-dist">${veh.label} · ${distTxt}</div>
+        </div>
+        <div class="v2v-veh-status ${veh.status}">${statusLabel}</div>
+      </div>`;
+  });
+}
+
+function updateV2VStats() {
+  const notified = v2vState.filter(v => v.status !== 'waiting').length;
+  const cleared  = v2vState.filter(v => v.status === 'cleared').length;
+  const pct      = Math.round((cleared / v2vState.length) * 100);
+  document.getElementById('v2vNotified').textContent = notified;
+  document.getElementById('v2vCleared').textContent  = cleared;
+  document.getElementById('v2vPct').textContent      = pct + '%';
+  document.getElementById('v2vBar').style.width      = pct + '%';
+}
+
+function v2vLog(msg) {
+  const log = document.getElementById('v2vLog');
+  if (!log) return;
+  const now = new Date().toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const div = document.createElement('div');
+  div.className = 'v2v-log-item';
+  div.innerHTML = `<span class="v2v-log-time">${now}</span><span class="v2v-log-msg">${msg}</span>`;
+  log.prepend(div);
+}
+
+// ── HOSPITAL PRE-ALERT (AI-POWERED) ───────────────────────────
+
+let prealertSent = false;
+
+async function sendHospitalPreAlert(autoTriggered = false) {
+  if (!activePatient) return;
+
+  const btn  = document.getElementById('prealertBtn');
+  const box  = document.getElementById('prealertBox');
+  const load = document.getElementById('prealertLoading');
+  const body = document.getElementById('prealertBody');
+  const foot = document.getElementById('prealertFooter');
+  const sent = document.getElementById('prealertSentBadge');
+
+  if (!btn || !box) return;
+
+  // Disable button, show box + loading
+  btn.disabled = true;
+  btn.innerHTML = '⏳ Generating Pre-Alert...';
+  box.classList.add('show');
+  load.style.display = 'flex';
+  body.classList.remove('show');
+  foot.style.display = 'none';
+
+  // Collect live vitals if available
+  const hr   = document.getElementById('vHR')?.textContent;
+  const spo2 = document.getElementById('vSPO2')?.textContent;
+  const bp   = document.getElementById('vBP')?.textContent;
+  const rr   = document.getElementById('vRR')?.textContent;
+  const vitalsStr = (hr && hr !== '--')
+    ? `HR: ${hr} bpm, SpO₂: ${spo2}%, BP: ${bp} mmHg, RR: ${rr} breaths/min`
+    : 'Vitals not yet available (patient not yet on board)';
+
+  const prompt = `You are an emergency medical dispatcher. Draft a concise hospital pre-alert message to be transmitted to the receiving hospital before the ambulance arrives.
+
+Patient details:
+- Name: ${activePatient.name}, ${activePatient.age} years, ${activePatient.gender === 'M' ? 'Male' : 'Female'}
+- Emergency: ${activePatient.emergencyType}
+- Description: ${activePatient.description}
+- Severity: ${activePatient.condition}
+- Current vitals: ${vitalsStr}
+- Pickup location: ${activePatient.location}
+- Destination: ${activePatient.hospital}, ${activePatient.hospitalAddress}
+- ETA: approximately 8–12 minutes
+- Ambulance unit: AMB-07
+
+Write a professional, clinical pre-alert message that a dispatcher would radio or send to the hospital emergency department. It should include: patient summary, vitals, ETA, and what the ER team should prepare. Keep it under 120 words. Use clear medical shorthand where appropriate. Start with "PRE-ALERT — INCOMING EMERGENCY PATIENT".`;
+
+  try {
+    const res  = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 300,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await res.json();
+    const msg  = data.content?.map(b => b.text || '').join('').trim();
+
+    // Render result
+    load.style.display = 'none';
+    body.textContent = msg;
+    body.classList.add('show');
+
+    const now = new Date().toLocaleTimeString('en-IN', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    document.getElementById('prealertTime').textContent = `Generated ${now} · AI-drafted`;
+    foot.style.display = 'flex';
+    sent.style.display = 'inline-flex';
+    prealertSent = true;
+
+    // Update button to resend state
+    btn.disabled = false;
+    btn.innerHTML = '<div class="pa-dot"></div> Regenerate Pre-Alert';
+
+    // Store for copy
+    window._lastPrealert = msg;
+
+    // Show toast
+    const toastSub = document.getElementById('prealertToastSub');
+    if (toastSub) toastSub.textContent = `${activePatient.hospital} · AMB-07 · ETA ~10 min`;
+    showPrealertToast();
+
+    // Add timeline entry
+    addTimelineEntry('Hospital Pre-Alert Sent', `AI-drafted alert transmitted to ${activePatient.hospital}`);
+
+  } catch (err) {
+    load.style.display = 'none';
+    body.textContent = '⚠ Could not generate pre-alert. Check network connection.';
+    body.classList.add('show');
+    btn.disabled = false;
+    btn.innerHTML = '<div class="pa-dot"></div> Retry Pre-Alert';
+    console.error('Pre-alert error:', err);
+  }
+}
+
+function copyPreAlert() {
+  if (!window._lastPrealert) return;
+  navigator.clipboard.writeText(window._lastPrealert).then(() => {
+    const btn = document.querySelector('.prealert-copy-btn');
+    if (btn) { btn.textContent = '✓ Copied'; setTimeout(() => { btn.textContent = '⎘ Copy'; }, 1800); }
+  });
+}
+
+function showPrealertToast() {
+  const toast = document.getElementById('prealertToast');
+  if (!toast) return;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 4200);
+}
+
+// Auto-trigger pre-alert when vitals go critical (HR > 140 or SpO2 < 85)
+// Piggybacks on the existing vitals watcher — fires once per journey
+let autoPrealertFired = false;
+function watchForCriticalPrealert() {
+  autoPrealertFired = false;
+  const interval = setInterval(() => {
+    if (autoPrealertFired || !activePatient) { clearInterval(interval); return; }
+    const hr   = parseInt(document.getElementById('vHR')?.textContent) || 0;
+    const spo2 = parseInt(document.getElementById('vSPO2')?.textContent) || 100;
+    if ((hr > 140 || spo2 < 85) && activePatient.severity === 'critical') {
+      autoPrealertFired = true;
+      clearInterval(interval);
+      // Only auto-send if user hasn't already sent manually
+      if (!prealertSent) sendHospitalPreAlert(true);
+    }
+  }, 3000);
+}
+
+// ── LOGIN SYSTEM ───────────────────────────────────────────────
+const CREDENTIALS = {
+  dispatch: { 'DISP-001':'admin123', 'DISP-002':'admin456' },
+  driver:   { 'AMB-07':'driver123', 'AMB-03':'driver456' }
+};
+
+let selectedRole = 'dispatch';
+let loggedInUser = null;
+
+function selectRole(role) {
+  selectedRole = role;
+  document.getElementById('roleDispatch').classList.toggle('selected', role === 'dispatch');
+  document.getElementById('roleDriver').classList.toggle('selected', role === 'driver');
+  const btn = document.getElementById('loginBtn');
+  const input = document.getElementById('loginId');
+  if (role === 'dispatch') {
+    btn.className = 'login-btn dispatch-btn';
+    input.placeholder = 'e.g. DISP-001';
+  } else {
+    btn.className = 'login-btn driver-btn';
+    input.placeholder = 'e.g. AMB-07';
+  }
+  document.getElementById('loginError').classList.remove('show');
+}
+
+function doLogin() {
+  const id   = document.getElementById('loginId').value.trim().toUpperCase();
+  const pass = document.getElementById('loginPass').value;
+  const err  = document.getElementById('loginError');
+
+  // Validate
+  const roleMap = selectedRole === 'dispatch' ? CREDENTIALS.dispatch : CREDENTIALS.driver;
+  // Normalise key lookup
+  const matchKey = Object.keys(roleMap).find(k => k.toUpperCase() === id);
+
+  if (!matchKey || roleMap[matchKey] !== pass) {
+    err.classList.add('show');
+    document.getElementById('loginPass').value = '';
+    // Shake the form
+    const form = document.querySelector('.login-form');
+    form.style.animation = 'none';
+    form.style.transform = 'translateX(8px)';
+    setTimeout(() => { form.style.transform = 'translateX(-8px)'; }, 80);
+    setTimeout(() => { form.style.transform = 'translateX(5px)'; },  160);
+    setTimeout(() => { form.style.transform = 'translateX(0)'; },     240);
+    return;
+  }
+
+  // Success
+  loggedInUser = { id: matchKey, role: selectedRole };
+  err.classList.remove('show');
+
+  // Update header pill
+  const dot  = document.getElementById('userRoleDot');
+  const pill = document.getElementById('userPillText');
+  pill.textContent = `${matchKey} · ${selectedRole.toUpperCase()}`;
+  dot.className = selectedRole === 'driver' ? 'role-dot driver' : 'role-dot';
+
+  // Fade out login screen
+  const screen = document.getElementById('loginScreen');
+  screen.classList.add('hide');
+  setTimeout(() => { screen.style.display = 'none'; }, 620);
+}
+
+function doLogout() {
+  loggedInUser = null;
+  const screen = document.getElementById('loginScreen');
+  screen.style.display = 'flex';
+  screen.style.opacity = '0';
+  screen.classList.remove('hide');
+  screen.style.animation = 'none';
+  setTimeout(() => { screen.style.opacity = '1'; screen.style.transition = 'opacity 0.4s'; }, 10);
+  document.getElementById('loginId').value = '';
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginError').classList.remove('show');
+}
+
+</script>
+</body>
+</html>
